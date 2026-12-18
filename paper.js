@@ -2,11 +2,12 @@
 (()=>{
 const R=window.RSI;if(!R)return;
 const KEY="rsiPaper.v1",$=id=>document.getElementById(id);
-const DEF={on:false,trig:"r1",shorts:true,size:10,lev:2,sl:3,tp:6,exitRsi:50,fee:0.05,maxPos:5,start:10000};
+const DEF={on:false,trig:"r1",shorts:true,size:10,lev:2,sl:3,rr:3,exitRsi:0,fee:0.05,maxPos:5,start:10000};
 let st;
 try{st=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!st||!st.cfg)st={cfg:{...DEF},cash:DEF.start,pos:{},hist:[]};
 st.cfg={...DEF,...st.cfg};
+if("tp"in st.cfg){delete st.cfg.tp;st.cfg.exitRsi=0} // gammel versjon: gå over til fast R:R
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
 const prev={}; // forrige sone per ticker (ikke lagret: ingen handel på gamle signaler etter omstart)
 const TF={r15:"15m",r1:"1h",r4:"4h",multi:"2+ tidsrammer"};
@@ -20,6 +21,7 @@ function zoneOf(t){
   if(z.includes(null))return null;
   return z.filter(x=>x==="ob").length>=2?"ob":z.filter(x=>x==="os").length>=2?"os":"n";
 }
+const tpPct=()=>st.cfg.sl*st.cfg.rr;
 const exitKey=()=>st.cfg.trig==="multi"?"r1":st.cfg.trig;
 function pnl(p,price){return (price-p.entry)*p.qty*p.side}
 function equity(){let e=st.cash;for(const t in st.pos){const p=st.pos[t],c=px(t)??p.entry;e+=p.margin+pnl(p,c)}return e}
@@ -53,8 +55,8 @@ function step(){
       const move=(s.px/p.entry-1)*100*p.side,r=s[exitKey()];
       if(pnl(p,s.px)<=-p.margin*0.9)close(t,"Likvidert");
       else if(move<=-st.cfg.sl)close(t,"Stop-loss");
-      else if(move>=st.cfg.tp)close(t,"Take-profit");
-      else if(r!=null&&(p.side>0?r>=st.cfg.exitRsi:r<=st.cfg.exitRsi))close(t,"RSI normalisert");
+      else if(move>=tpPct())close(t,"Take-profit");
+      else if(st.cfg.exitRsi>0&&r!=null&&(p.side>0?r>=st.cfg.exitRsi:r<=st.cfg.exitRsi))close(t,"RSI normalisert");
     }
     // entries: bare når sonen akkurat skifter
     const z=zoneOf(t);if(z==null)continue;
@@ -121,12 +123,12 @@ document.body.insertAdjacentHTML("beforeend",`
    <label>Størrelse % <input type="number" id="ps_size" min="1" max="100"></label>
    <label>Gearing x <input type="number" id="ps_lev" min="1" max="20"></label>
    <label>Stop-loss % <input type="number" id="ps_sl" min="0.1" step="0.1"></label>
-   <label>Take-profit % <input type="number" id="ps_tp" min="0.1" step="0.1"></label>
-   <label>Lukk ved RSI <input type="number" id="ps_exitRsi" min="1" max="99"></label>
+   <label>R:R 1: <input type="number" id="ps_rr" min="0.5" step="0.5"></label><span class="mono" style="color:var(--os);font-size:12.5px" id="pTp"></span>
+   <label>Lukk ved RSI <input type="number" id="ps_exitRsi" min="0" max="99"></label><span style="color:var(--mute);font-size:11.5px">(0 = av)</span>
    <label>Maks åpne <input type="number" id="ps_maxPos" min="1" max="25"></label>
    <label>Gebyr % <input type="number" id="ps_fee" min="0" step="0.005"></label>
   </div>
-  <p class="pnote">Simulert konto, ingen ekte ordre. Long når RSI går inn i oversolgt, short når den går inn i overkjøpt. Lukkes ved stop-loss/take-profit (prisbevegelse), eller når RSI er tilbake til valgt nivå. Handler bare mens appen er åpen.</p>
+  <p class="pnote">Simulert konto, ingen ekte ordre. Long når RSI går inn i oversolgt, short når den går inn i overkjøpt. Lukkes ved stop-loss eller take-profit (= stop-loss × R:R). Valgfritt: lukk også når RSI er tilbake til et nivå. Handler bare mens appen er åpen.</p>
   <h4>Åpne posisjoner</h4><div class="scroll"><table class="pt"><thead><tr><th>Ticker</th><th>Side</th><th>Inngang</th><th>Nå</th><th class="hm">RSI</th><th>P&amp;L</th><th class="hm">Tid</th><th></th></tr></thead><tbody id="pOpen"></tbody></table></div>
   <h4>Historikk</h4><div class="scroll"><table class="pt"><thead><tr><th>Ticker</th><th>Side</th><th class="hm">Inn → ut</th><th>P&amp;L</th><th>Grunn</th><th class="hm">Lukket</th></tr></thead><tbody id="pHist"></tbody></table></div>
  </div></div></div>`);
@@ -144,7 +146,7 @@ function draw(){
   $("pTot").textContent=(tot>=0?"+":"")+fmtU(tot);$("pTot").className="mono "+sg(tot);
   $("pUnr").textContent=(u>=0?"+":"")+fmtU(u);$("pUnr").className="mono "+sg(u);
   $("pWin").textContent=st.hist.length?Math.round(wins/st.hist.length*100)+"%":"–";
-  $("pN").textContent=st.hist.length;
+  $("pN").textContent=st.hist.length;$("pTp").textContent=`→ TP ${+tpPct().toFixed(2)}%`;
   $("pRun").textContent=c.on?"⏸ Pause":"▶ Start";$("pRun").classList.toggle("on",c.on);
   const k=exitKey();
   $("pOpen").innerHTML=Object.keys(st.pos).map(t=>{const p=st.pos[t],cur=px(t),v=pnl(p,cur??p.entry),pc=v/p.margin*100,r=R.S[t][k];
@@ -153,8 +155,8 @@ function draw(){
   $("pHist").innerHTML=st.hist.slice(0,100).map(h=>`<tr><td class="tk">${R.nm(h.t)}</td><td><span class="side ${h.side>0?"l":"s"}">${h.side>0?"LONG":"SHORT"}</span></td><td class="mono hm">${fmtP(h.entry)} → ${fmtP(h.exit)}</td><td class="mono ${sg(h.pnl)}">${h.pnl>=0?"+":""}${fmtU(h.pnl)} <small>(${h.pct.toFixed(1)}%)</small></td><td>${h.why}</td><td class="hm">${tm(h.close)}</td></tr>`).join("")
     ||`<tr><td colspan="6" class="pempty">Ingen lukkede handler ennå.</td></tr>`;
 }
-function syncInputs(){for(const k of["trig","size","lev","sl","tp","exitRsi","maxPos","fee"])$("ps_"+k).value=st.cfg[k];$("ps_shorts").checked=st.cfg.shorts}
-for(const k of["trig","size","lev","sl","tp","exitRsi","maxPos","fee"])$("ps_"+k).addEventListener("change",e=>{
+function syncInputs(){for(const k of["trig","size","lev","sl","rr","exitRsi","maxPos","fee"])$("ps_"+k).value=st.cfg[k];$("ps_shorts").checked=st.cfg.shorts}
+for(const k of["trig","size","lev","sl","rr","exitRsi","maxPos","fee"])$("ps_"+k).addEventListener("change",e=>{
   const v=k==="trig"?e.target.value:+e.target.value;if(k!=="trig"&&!(v>=0))return syncInputs();
   st.cfg[k]=v;if(k==="trig")for(const t in prev)delete prev[t];save();draw()});
 $("ps_shorts").addEventListener("change",e=>{st.cfg.shorts=e.target.checked;save()});
