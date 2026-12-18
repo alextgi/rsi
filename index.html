@@ -448,8 +448,8 @@ $("chartBox").addEventListener("click",e=>{if(e.target.id==="chartBox")closeChar
 addEventListener("keydown",e=>{if(!cur)return;if(e.key==="Escape")closeChart();
   if(e.key==="1")setTf(15);if(e.key==="2")setTf(60);if(e.key==="3")setTf(240)});
 
-render();resync(true);
+window.RSI={S,TFS,TICKERS,zone,nm,toast,beep,dec,loaded:()=>loaded};render();resync(true);
 }
 </script>
-</body>
+<script src="paper.js"></script></body>
 </html>
