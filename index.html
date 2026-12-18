@@ -440,7 +440,7 @@ $("notif").onclick=async e=>{
   if(!notifOn&&Notification.permission!=="granted"){const p=await Notification.requestPermission();if(p!=="granted"){toast("Systemvarsler ble ikke tillatt – du får fortsatt lyd og varsel på siden","x");return}}
   notifOn=!notifOn;e.target.classList.toggle("on",notifOn);e.target.textContent=notifOn?"🔔 Varsler på":"🔔 Varsler av";
 };
-$("rows").addEventListener("click",e=>{const tr=e.target.closest("tr[data-t]");if(tr)openChart(tr.dataset.t)});
+$("rows").addEventListener("pointerup",e=>{const tr=e.target.closest("tr[data-t]");if(tr)openChart(tr.dataset.t)});
 $("log").addEventListener("click",e=>{const d=e.target.closest("[data-t]");if(d)openChart(d.dataset.t)});
 document.querySelectorAll("[data-tf]").forEach(b=>b.onclick=()=>setTf(+b.dataset.tf));
 $("cClose").onclick=closeChart;
