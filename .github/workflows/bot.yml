@@ -1,0 +1,43 @@
+name: Paper-boter
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: paper-bot
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Hent lagret tilstand
+        env:
+          TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          URL="https://x-access-token:${TOKEN}@github.com/${REPO}.git"
+          mkdir -p data
+          if git ls-remote --exit-code --heads "$URL" data >/dev/null 2>&1; then
+            git clone -q --depth 1 --branch data "$URL" data-old && cp data-old/state.json data/ || true
+          fi
+      - name: Kjør boter
+        run: node bot/bot.mjs
+      - name: Lagre tilstand
+        env:
+          TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          cd data
+          git init -q -b data
+          git config user.name "paper-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add state.json
+          git commit -q -m "Bot-oppdatering $(date -u +%FT%TZ)"
+          git push -q -f "https://x-access-token:${TOKEN}@github.com/${REPO}.git" data
