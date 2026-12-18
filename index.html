@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="RSI">
+<meta name="theme-color" content="#0b0d10">
+<title>RSI-monitor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0b0d10;--panel:#12151a;--line:#1f242c;--ink:#e8eaed;--mute:#8a919c;--ob:#ff5d5d;--os:#3ddc97;--acc:#7aa2ff;--warn:#ffb648}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,system-ui,sans-serif;padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+button,input,select{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{padding-top:max(14px,env(safe-area-inset-top))!important;display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;padding:14px 20px;border-bottom:1px solid var(--line);background:var(--panel);position:sticky;top:0;z-index:5}
+h1{font-size:18px;margin:0;font-weight:700;display:flex;align-items:center;gap:10px}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--mute)}
+.dot.live{background:var(--os);box-shadow:0 0 0 0 #3ddc9788;animation:pulse 2s infinite}
+.dot.err{background:var(--ob)}.dot.warn{background:var(--warn)}
+@keyframes pulse{70%{box-shadow:0 0 0 8px #3ddc9700}100%{box-shadow:0 0 0 0 #3ddc9700}}
+.status{color:var(--mute);font-size:12.5px}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ctrl label{display:flex;align-items:center;gap:6px;color:var(--mute);font-size:12.5px}
+.ctrl input[type=number]{width:54px;background:#0b0d10;border:1px solid var(--line);border-radius:6px;padding:5px 7px;text-align:center}
+.ctrl .grp{display:flex;gap:6px;align-items:center;padding:3px 8px;border:1px solid var(--line);border-radius:7px}
+.btn{background:#1a1f26;border:1px solid var(--line);border-radius:7px;padding:6px 11px;cursor:pointer;font-size:12.5px}
+.btn:hover{border-color:#36404d}
+.btn.on{border-color:var(--acc);color:var(--acc)}
+.mob{display:none}
+@media(max-width:700px){
+  header{padding:10px 14px;gap:8px}
+  h1{font-size:16px;flex:1;white-space:nowrap;flex-wrap:wrap;row-gap:0}
+  h1>.status{display:block;font-size:11.5px}
+  .mob{display:inline-block}
+  #ctrl{display:none;width:100%}
+  #ctrl.open{display:flex}
+  .ctrl input[type=number]{font-size:16px;width:60px}
+  .btn{padding:9px 12px;font-size:14px}
+  #status{width:100%;font-size:11.5px}
+}
+.btn:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+</style>
+<header>
+  <h1><span class="dot" id="dot"></span>RSI-monitor <span class="status" style="font-weight:400">trade[XYZ] · Hyperliquid · <span id="ws">kobler til…</span></span></h1>
+  <button class="btn mob" id="gear" aria-expanded="false">⚙︎ Innstillinger</button>
+  <div class="ctrl" id="ctrl">
+    <label>Periode <input id="period" type="number" value="14" min="2" max="50"></label>
+    <label>Overkjøpt ≥ <input id="ob" type="number" value="70" min="50" max="99"></label>
+    <label>Oversolgt ≤ <input id="os" type="number" value="30" min="1" max="50"></label>
+    <span class="grp status">Varsle: <label><input type="checkbox" id="a15" checked>15m</label><label><input type="checkbox" id="a1" checked>1h</label><label><input type="checkbox" id="a4" checked>4h</label></span>
+    <button class="btn" id="notif">🔔 Varsler av</button>
+    <button class="btn on" id="sound">Lyd på</button>
+    <button class="btn" id="filter">Vis kun signaler</button>
+  </div>
+  <div class="status" id="status">Laster historikk …</div>
+</header>
+
+<style>
+.sum{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:1px;background:var(--line);border-bottom:1px solid var(--line)}
+.sum div{background:var(--bg);padding:12px 18px}
+.sum b{display:block;font-size:28px;line-height:1.05;font-weight:700}
+.sum span{color:var(--mute);font-size:12.5px}
+@media(max-width:800px){.sum{grid-template-columns:repeat(3,minmax(0,1fr))}.sum div{padding:9px 12px}.sum b{font-size:22px}.sum span{font-size:11px}}
+</style>
+<section class="sum">
+  <div><b id="so15" style="color:var(--ob)">–</b><span>Overkjøpt 15m</span></div>
+  <div><b id="so1" style="color:var(--ob)">–</b><span>Overkjøpt 1h</span></div>
+  <div><b id="so4" style="color:var(--ob)">–</b><span>Overkjøpt 4h</span></div>
+  <div><b id="ss15" style="color:var(--os)">–</b><span>Oversolgt 15m</span></div>
+  <div><b id="ss1" style="color:var(--os)">–</b><span>Oversolgt 1h</span></div>
+  <div><b id="ss4" style="color:var(--os)">–</b><span>Oversolgt 4h</span></div>
+</section>
+
+<style>
+main{display:grid;grid-template-columns:minmax(0,1fr) 320px;align-items:start}
+@media(max-width:1100px){main{grid-template-columns:minmax(0,1fr)}}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th{position:sticky;top:0;text-align:left;font-size:11.5px;font-weight:600;color:var(--mute);padding:10px 12px;border-bottom:1px solid var(--line);background:var(--bg);cursor:pointer;user-select:none;white-space:nowrap}
+th:hover{color:var(--ink)}
+td{padding:8px 12px;border-bottom:1px solid #161a20;white-space:nowrap}
+tbody tr{cursor:pointer}
+tbody tr:hover td{background:#ffffff08}
+tr.hot-ob td{background:#ff5d5d0d}
+tr.hot-os td{background:#3ddc970d}
+tr.both td:first-child{box-shadow:inset 3px 0 0 var(--warn)}
+.tk{font-weight:700;font-size:14.5px}
+.up{color:var(--os)}.dn{color:var(--ob)}
+.rsi{display:flex;align-items:center;gap:8px;min-width:140px}
+.rsi .v{width:36px;text-align:right;font-weight:600}
+.bar{position:relative;flex:1;height:8px;border-radius:4px;background:linear-gradient(90deg,#3ddc9733 0 var(--osp),#2a3039 var(--osp) var(--obp),#ff5d5d33 var(--obp) 100%)}
+.bar i{position:absolute;top:-3px;width:3px;height:14px;border-radius:2px;background:var(--ink);transform:translateX(-1px)}
+.tag{display:inline-block;padding:3px 8px;border-radius:5px;font-size:11.5px;font-weight:600;margin-right:3px}
+.tag.ob{background:#ff5d5d22;color:var(--ob)}.tag.os{background:#3ddc9722;color:var(--os)}.tag.n{color:var(--mute)}.tag.x{color:var(--warn)}
+td.px{transition:color .4s}
+@media(max-width:640px){
+  thead{display:none}
+  tbody tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-areas:"tk tk px" "ch sig sig" "a b c";gap:4px 10px;padding:10px 14px;border-bottom:1px solid #161a20}
+  tbody td{border:0;padding:0;white-space:normal;background:transparent!important}
+  td.tk{grid-area:tk;font-size:16px}td.px{grid-area:px;text-align:right;font-size:15px}
+  td.ch{grid-area:ch;font-size:12.5px;padding:0!important;border:0!important}td.sg{grid-area:sig;text-align:right}
+  td.ra{grid-area:a}td.rb{grid-area:b}td.rc{grid-area:c}
+  td.ra::before,td.rb::before,td.rc::before{content:attr(data-l);display:block;font-size:10.5px;color:var(--mute)}
+  .rsi{min-width:0;gap:6px}.rsi .v{width:auto;text-align:left;font-size:13px}
+  tr.both{box-shadow:inset 3px 0 0 var(--warn)}tr.both td:first-child{box-shadow:none}
+  tr.hot-ob{background:#ff5d5d0d}tr.hot-os{background:#3ddc970d}
+}
+td.px.fu{color:var(--os)}td.px.fd{color:var(--ob)}
+</style>
+<main>
+<div class="scroll">
+<table>
+  <thead><tr>
+    <th data-k="t">Ticker</th><th data-k="px">Pris</th><th data-k="ch">24t</th>
+    <th data-k="r15">RSI 15m</th><th data-k="r1">RSI 1h</th><th data-k="r4">RSI 4h</th><th data-k="sig">Signal</th>
+  </tr></thead>
+  <tbody id="rows"></tbody>
+</table>
+</div>
+
+<style>
+aside{border-left:1px solid var(--line);min-height:calc(100vh - 160px);padding:14px 16px}
+@media(max-width:1100px){aside{border-left:0;border-top:1px solid var(--line);min-height:0}.log{max-height:40vh}}
+@media(max-width:640px){#toast{left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom))}}
+aside h2{font-size:13px;margin:0 0 10px;color:var(--mute);font-weight:600}
+.log{display:flex;flex-direction:column;gap:6px;max-height:70vh;overflow:auto}
+.log div{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--mute);border-radius:6px;padding:7px 10px;font-size:12.5px;cursor:pointer}
+.log div.ob{border-left-color:var(--ob)}.log div.os{border-left-color:var(--os)}.log div.x{border-left-color:var(--warn)}
+.log small{color:var(--mute);display:block}
+.empty{color:var(--mute);font-size:12.5px}
+#toast{position:fixed;right:18px;bottom:18px;display:flex;flex-direction:column;gap:8px;z-index:30}
+#toast div{background:#1a1f26;border:1px solid var(--line);border-radius:8px;padding:10px 14px;font-weight:600;box-shadow:0 8px 24px #0008}
+</style>
+<aside>
+  <h2>Varsellogg</h2>
+  <div class="log" id="log"><p class="empty">Ingen signaler ennå. Du får varsel når en aksje går inn i overkjøpt eller oversolgt.</p></div>
+</aside>
+</main>
+<div id="toast"></div>
+
+<style>
+#chartBox{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;z-index:20;padding:16px}
+#chartBox.open{display:flex}
+.cw{width:min(1240px,100%);height:min(780px,100%);background:var(--panel);border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;overflow:hidden}
+.chd{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line)}
+.chd h3{margin:0;font-size:22px;font-weight:700;display:flex;align-items:center;gap:8px}
+.chd .meta{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--mute)}
+.chd .meta b{color:var(--ink);font-weight:600}
+.chd .sp{flex:1}
+#cPrice{flex:3;min-height:0}
+#cRsi{flex:1.1;min-height:0;border-top:1px solid var(--line)}
+@media(max-width:700px){
+  #chartBox{padding:0}
+  .cw{width:100%;height:100dvh;border-radius:0;border:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+  .chd{padding:10px 12px;gap:8px 12px}.chd h3{font-size:19px}.chd .sp{display:none}
+  .chd .meta{width:100%;order:3;gap:12px}
+  #cPrice{flex:2.4}
+}
+</style>
+<div id="chartBox" role="dialog" aria-modal="true">
+  <div class="cw">
+    <div class="chd">
+      <h3><span class="dot live" id="cDot"></span><span id="cT">–</span></h3>
+      <div class="meta"><span>Pris <b id="cPx" class="mono">–</b></span><span>RSI 15m <b id="cR15" class="mono">–</b></span><span>RSI 1h <b id="cR1" class="mono">–</b></span><span>RSI 4h <b id="cR4" class="mono">–</b></span></div>
+      <span class="sp"></span>
+      <button class="btn" data-tf="15">15m</button>
+      <button class="btn" data-tf="60">1h</button>
+      <button class="btn" data-tf="240">4h</button>
+      <button class="btn" id="cClose">Lukk ✕</button>
+    </div>
+    <div id="cPrice"></div>
+    <div id="cRsi"></div>
+  </div>
+</div>
+<script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
+
+<script>
+{
+const TICKERS=["NVDA","ANT","SOXL","MU","SNDK","GOOGL","META","SPCX","AMZN","TSLA","AAPL","NBIS",
+  "CRWV","IREN","AMD","MSTR","ORCL","MSFT","PLTR","HOOD","TQQQ","GME","ASML","ARM","SP500"];
+const NAMES={SP500:"S&P 500"},nm=t=>NAMES[t]||t;
+const DEX="xyz",API="https://api.hyperliquid.xyz/info",WS="wss://api.hyperliquid.xyz/ws";
+const M=60e3,M15=15*M,H=60*M,H4=4*H,RESYNC=180e3;
+const TFS=[["r15",15,"15m"],["r1",60,"1h"],["r4",240,"4h"]];
+const $=id=>document.getElementById(id);
+const S={};
+TICKERS.forEach(t=>S[t]={c15:new Map(),c1:new Map(),z:{},dir:0});
+let sortK="sig",sortDir=1,onlySig=false,soundOn=true,notifOn=false,cur=null,ctf=60;
+const dirty=new Set();
+const cfg=()=>({p:+$("period").value||14,ob:+$("ob").value||70,os:+$("os").value||30});
+
+// ---------- data ----------
+async function post(body,tries=4){
+  for(let i=0;i<tries;i++){
+    const r=await fetch(API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+    if(r.status===429){await new Promise(s=>setTimeout(s,2500*(i+1)));continue}
+    if(!r.ok)throw new Error("HTTP "+r.status);
+    return r.json();
+  }
+  throw new Error("Rate limit");
+}
+const put=(map,k)=>map.set(k.t,{t:k.t,o:+k.o,h:+k.h,l:+k.l,c:+k.c});
+async function load(t,full){
+  const now=Date.now(),coin=`${DEX}:${t}`;
+  const a=await post({type:"candleSnapshot",req:{coin,interval:"1h",startTime:full?now-640*H:now-3*H,endTime:now}});
+  if(!Array.isArray(a)||(full&&!a.length))throw new Error("Ingen data");
+  a.forEach(k=>put(S[t].c1,k));
+  const b=await post({type:"candleSnapshot",req:{coin,interval:"15m",startTime:full?now-400*M15:now-4*M15,endTime:now}});
+  if(Array.isArray(b))b.forEach(k=>put(S[t].c15,k));
+}
+// live tick fra 15m-strømmen: oppdater 15m-lyset og rull inn i 1h-lyset
+function tick(t,k){
+  const s=S[t];if(!s.c1.size)return;
+  const c=+k.c,prev=s.px;
+  put(s.c15,k);
+  const b=Math.floor(k.t/H)*H,x=s.c1.get(b);
+  if(x){x.c=c;x.h=Math.max(x.h,+k.h);x.l=Math.min(x.l,+k.l)}
+  else s.c1.set(b,{t:b,o:+k.o,h:+k.h,l:+k.l,c});
+  if(prev!=null&&c!==prev)s.dir=c>prev?1:-1;
+  s.lastTick=Date.now();dirty.add(t);
+}
+function series(t,tf){
+  const s=S[t];
+  if(tf===15)return [...s.c15.values()].sort((a,b)=>a.t-b.t);
+  const c=[...s.c1.values()].sort((a,b)=>a.t-b.t);
+  if(tf===60)return c;
+  const m=new Map();
+  for(const k of c){const b=Math.floor(k.t/H4)*H4,x=m.get(b);
+    if(!x)m.set(b,{t:b,o:k.o,h:k.h,l:k.l,c:k.c});else{x.h=Math.max(x.h,k.h);x.l=Math.min(x.l,k.l);x.c=k.c}}
+  return [...m.values()];
+}
+function rsiArr(cl,p){
+  const out=new Array(cl.length).fill(null);if(cl.length<p+1)return out;
+  let g=0,l=0;for(let i=1;i<=p;i++){const d=cl[i]-cl[i-1];d>0?g+=d:l-=d}g/=p;l/=p;
+  out[p]=l===0?100:100-100/(1+g/l);
+  for(let i=p+1;i<cl.length;i++){const d=cl[i]-cl[i-1];g=(g*(p-1)+Math.max(d,0))/p;l=(l*(p-1)+Math.max(-d,0))/p;out[i]=l===0?100:100-100/(1+g/l)}
+  return out;
+}
+function compute(t){
+  const s=S[t],{p}=cfg();
+  for(const[k,tf]of TFS){const c=series(t,tf);s[k]=c.length?rsiArr(c.map(x=>x.c),p).at(-1):null}
+  const c1=series(t,60);if(!c1.length)return;
+  s.px=S[t].c15.size?[...s.c15.values()].reduce((a,b)=>b.t>a.t?b:a).c:c1.at(-1).c;
+  const ago=s.c1.get(c1.at(-1).t-24*H);
+  s.ch=ago?(s.px/ago.c-1)*100:null;
+}
+
+// ---------- signal ----------
+const zone=r=>{const{ob,os}=cfg();return r==null?null:r>=ob?"ob":r<=os?"os":"n"};
+const zs=s=>TFS.map(([k])=>zone(s[k]));
+function sigRank(s){if(s.err)return 9;const z=zs(s),ob=z.filter(x=>x==="ob").length,os=z.filter(x=>x==="os").length;
+  return Math.max(ob,os)>=2?0:ob||os?1:2}
+const word=z=>z==="ob"?"overkjøpt":"oversolgt";
+function checkAlerts(t,silent){
+  const s=S[t],msgs=[];
+  TFS.forEach(([k,tf,lbl])=>{
+    const z=zone(s[k]);if(z==null)return;
+    const was=s.z[k];s.z[k]=z;
+    if(silent||was===undefined||z===was||z==="n")return;
+    if(!$({15:"a15",60:"a1",240:"a4"}[tf]).checked)return;
+    msgs.push([z,`${nm(t)} ${word(z).toUpperCase()} på ${lbl} (RSI ${s[k].toFixed(1)})`]);
+  });
+  const z=zs(s);
+  for(const zz of["ob","os"]){const n=z.filter(x=>x===zz).length;
+    if(!silent&&n>=2&&(s.multi?.[zz]||0)<n)msgs.push(["x",`⚡ ${nm(t)} ${word(zz)} på ${n} tidsrammer`]);
+    s.multi=s.multi||{};s.multi[zz]=n}
+  msgs.forEach(([k,m])=>alertUser(k,m,t));
+}
+
+// ---------- varsler ----------
+function log(k,m,sub,t){
+  const L=$("log");L.querySelector(".empty")?.remove();
+  const d=document.createElement("div");d.className=k;d.textContent=m;if(t)d.dataset.t=t;
+  const sm=document.createElement("small");sm.textContent=sub||new Date().toLocaleTimeString("no-NO");d.appendChild(sm);
+  L.prepend(d);while(L.children.length>200)L.lastChild.remove();
+}
+let actx;
+function beep(k){
+  if(!soundOn)return;
+  try{actx=actx||new AudioContext();const o=actx.createOscillator(),g=actx.createGain();
+    o.frequency.value=k==="ob"?880:k==="os"?440:660;g.gain.setValueAtTime(.15,actx.currentTime);g.gain.exponentialRampToValueAtTime(.001,actx.currentTime+.5);
+    o.connect(g).connect(actx.destination);o.start();o.stop(actx.currentTime+.5)}catch(e){}
+}
+function toast(m,k){const d=document.createElement("div");d.textContent=m;d.style.borderLeft=`3px solid var(--${k==="x"?"warn":k||"acc"})`;$("toast").prepend(d);setTimeout(()=>d.remove(),8000)}
+function alertUser(k,m,t){
+  log(k,m,null,t);beep(k);toast(m,k);
+  if(notifOn&&"Notification"in window&&Notification.permission==="granted"){try{new Notification("RSI-signal",{body:m})}catch(e){}}
+}
+
+// ---------- tabell ----------
+const dec=v=>v>1000?1:v<20?3:2;
+const fmt=(n,d=2)=>n==null?"–":n.toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d});
+function rsiCell(r){
+  const{ob,os}=cfg();if(r==null)return "–";
+  const z=zone(r),col=z==="ob"?"var(--ob)":z==="os"?"var(--os)":"var(--ink)";
+  return `<div class="rsi"><span class="v mono" style="color:${col}">${r.toFixed(1)}</span><span class="bar" style="--osp:${os}%;--obp:${ob}%"><i style="left:${r}%"></i></span></div>`;
+}
+function sigCell(s){
+  if(s.err)return `<span class="tag x">${s.err}</span>`;
+  const z=zs(s);
+  for(const zz of["ob","os"]){const lbl=TFS.filter((_,i)=>z[i]===zz).map(x=>x[2]);if(lbl.length>=2)return `<span class="tag ${zz}">⚡ ${zz==="ob"?"Overkjøpt":"Oversolgt"} ${lbl.join("+")}</span>`}
+  const out=TFS.map((x,i)=>z[i]&&z[i]!=="n"?`<span class="tag ${z[i]}">${z[i]==="ob"?"Overkjøpt":"Oversolgt"} ${x[2]}</span>`:"").join("");
+  return out||`<span class="tag n">Nøytral</span>`;
+}
+function render(){
+  let list=TICKERS.map(t=>({t,...S[t],sig:sigRank(S[t])}));
+  const cnt={};TFS.forEach(([k,tf])=>{cnt["o"+tf]=0;cnt["s"+tf]=0});
+  list.forEach(r=>TFS.forEach(([k,tf])=>{const z=zone(r[k]);if(z==="ob")cnt["o"+tf]++;if(z==="os")cnt["s"+tf]++}));
+  [["so15","o15"],["so1","o60"],["so4","o240"],["ss15","s15"],["ss1","s60"],["ss4","s240"]].forEach(([id,k])=>$(id).textContent=cnt[k]);
+  if(onlySig)list=list.filter(r=>r.sig<2);
+  list.sort((a,b)=>{let x=a[sortK],y=b[sortK];
+    if(sortK==="t")return nm(x).localeCompare(nm(y))*sortDir;
+    if(sortK==="sig"&&x===y)return Math.abs((b.r1??50)-50)-Math.abs((a.r1??50)-50);
+    return ((x??-1e9)-(y??-1e9))*sortDir});
+  $("rows").innerHTML=list.map(r=>{
+    const z=zs(r),hot=z.includes("ob")?"hot-ob":z.includes("os")?"hot-os":"",both=r.sig===0?"both":"";
+    const fl=r.lastTick&&Date.now()-r.lastTick<1500?(r.dir>0?"fu":r.dir<0?"fd":""):"";
+    return `<tr class="${hot} ${both}" data-t="${r.t}" title="Klikk for graf"><td class="tk">${nm(r.t)}</td><td class="mono px ${fl}">${fmt(r.px,dec(r.px))}</td>
+    <td class="mono ch ${r.ch>0?"up":r.ch<0?"dn":""}">${r.ch==null?"–":(r.ch>0?"+":"")+r.ch.toFixed(2)+"%"}</td>
+    <td class="ra" data-l="RSI 15m">${rsiCell(r.r15)}</td><td class="rb" data-l="RSI 1h">${rsiCell(r.r1)}</td><td class="rc" data-l="RSI 4h">${rsiCell(r.r4)}</td><td class="sg">${sigCell(r)}</td></tr>`}).join("")
+    ||`<tr><td colspan="7" class="status" style="padding:20px">Ingen aksjer i overkjøpt/oversolgt akkurat nå.</td></tr>`;
+  const o=cnt.o15+cnt.o60+cnt.o240,u=cnt.s15+cnt.s60+cnt.s240;
+  document.title=`RSI · ${o} OB · ${u} OS`;
+}
+
+// ---------- historikk + resync ----------
+async function pool(items,n,fn){let i=0;await Promise.all(Array.from({length:n},async()=>{while(i<items.length)await fn(items[i++])}))}
+let loaded=false,rsT,rsBusy=false;
+async function resync(first){
+  if(rsBusy)return;rsBusy=true;clearTimeout(rsT);
+  let errs=0;
+  await pool(TICKERS,3,async t=>{
+    try{await load(t,first||!S[t].c1.size);S[t].err=null;compute(t);checkAlerts(t,first);
+      if(first){const z=zs(S[t]).map((x,i)=>x&&x!=="n"?`${TFS[i][2]} ${word(x)} (${S[t][TFS[i][0]].toFixed(1)})`:"").filter(Boolean);
+        if(z.length)log(sigRank(S[t])===0?"x":zs(S[t]).find(x=>x&&x!=="n"),`${nm(t)}: ${z.join(" · ")}`,"Ved oppstart",t)}}
+    catch(e){errs++;if(!S[t].c1.size)S[t].err=String(e).includes("fetch")?"Nettverksfeil":"Ikke tilgjengelig"}
+    if(first)render();
+  });
+  loaded=true;render();
+  $("status").textContent=errs===TICKERS.length?"Får ikke kontakt med Hyperliquid – sjekk nett":`Historikk synket ${new Date().toLocaleTimeString("no-NO")}${errs?` · ${errs} feilet`:""}`;
+  if(first)connect();
+  rsBusy=false;rsT=setTimeout(()=>resync(false),RESYNC);
+}
+
+// ---------- WebSocket (live) ----------
+let ws,ping,backoff=1000;
+function setLive(state){
+  $("dot").className="dot "+state;$("ws").textContent=state==="live"?"live":state==="warn"?"kobler til på nytt…":"frakoblet";
+}
+function connect(){
+  try{ws=new WebSocket(WS)}catch(e){setLive("err");return}
+  ws.onopen=()=>{backoff=1000;setLive("live");
+    TICKERS.forEach(t=>ws.send(JSON.stringify({method:"subscribe",subscription:{type:"candle",coin:`${DEX}:${t}`,interval:"15m"}})));
+    clearInterval(ping);ping=setInterval(()=>ws.readyState===1&&ws.send(JSON.stringify({method:"ping"})),45e3)};
+  ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch{return}
+    if(m.channel!=="candle"||!m.data)return;
+    const k=m.data,t=String(k.s).replace(DEX+":","");if(S[t])tick(t,k)};
+  ws.onclose=()=>{if(document.visibilityState==="hidden"){setLive("warn");return}clearInterval(ping);setLive("warn");setTimeout(connect,backoff);backoff=Math.min(backoff*2,30e3)};
+  ws.onerror=()=>ws.close();
+}
+// slå sammen live-tikk og tegn maks 1 gang/sek
+setInterval(()=>{
+  if(!dirty.size)return;
+  const ch=dirty.has(cur);
+  dirty.forEach(t=>{compute(t);checkAlerts(t,false)});dirty.clear();
+  render();if(ch)drawChart(false);
+},1000);
+
+// ---------- graf ----------
+let pc,rc,cs,rs,obL,osL,lastTf=null;
+const TZ=-new Date().getTimezoneOffset()*60;
+function initCharts(){
+  if(pc)return true;if(!window.LightweightCharts)return false;
+  const LC=LightweightCharts,base={layout:{background:{color:"#12151a"},textColor:"#8a919c",fontFamily:"Inter"},
+    grid:{vertLines:{color:"#1a1f26"},horzLines:{color:"#1a1f26"}},rightPriceScale:{borderColor:"#1f242c",minimumWidth:70},
+    timeScale:{borderColor:"#1f242c",timeVisible:true,secondsVisible:false},crosshair:{mode:0},autoSize:true};
+  pc=LC.createChart($("cPrice"),base);rc=LC.createChart($("cRsi"),base);
+  cs=pc.addCandlestickSeries({upColor:"#3ddc97",downColor:"#ff5d5d",borderVisible:false,wickUpColor:"#3ddc97",wickDownColor:"#ff5d5d"});
+  rs=rc.addLineSeries({color:"#7aa2ff",lineWidth:2,priceLineVisible:false,autoscaleInfoProvider:()=>({priceRange:{minValue:0,maxValue:100}})});
+  let lock=false;
+  const sync=(a,b)=>a.timeScale().subscribeVisibleLogicalRangeChange(r=>{if(lock||!r)return;lock=true;b.timeScale().setVisibleLogicalRange(r);lock=false});
+  sync(pc,rc);sync(rc,pc);
+  return true;
+}
+function drawChart(fit){
+  if(!cur||!initCharts())return;
+  const s=S[cur],{p,ob,os}=cfg(),c=series(cur,ctf),r=rsiArr(c.map(x=>x.c),p),d=dec(s.px);
+  cs.applyOptions({priceFormat:{type:"price",precision:d,minMove:1/10**d}});
+  const bars=c.map(x=>({time:x.t/1000+TZ,open:x.o,high:x.h,low:x.l,close:x.c}));
+  const rl=c.map((x,i)=>r[i]==null?{time:x.t/1000+TZ}:{time:x.t/1000+TZ,value:r[i]});
+  if(fit||lastTf!==ctf){cs.setData(bars);rs.setData(rl)}
+  else if(bars.length){cs.update(bars.at(-1));if(rl.at(-1)?.value!=null)rs.update(rl.at(-1))}
+  lastTf=ctf;
+  if(obL)rs.removePriceLine(obL);if(osL)rs.removePriceLine(osL);
+  obL=rs.createPriceLine({price:ob,color:"#ff5d5d",lineStyle:2,lineWidth:1,axisLabelVisible:true,title:"OB"});
+  osL=rs.createPriceLine({price:os,color:"#3ddc97",lineStyle:2,lineWidth:1,axisLabelVisible:true,title:"OS"});
+  $("cT").textContent=nm(cur);$("cPx").textContent=fmt(s.px,d);
+  const col=v=>{const z=zone(v);return z==="ob"?"var(--ob)":z==="os"?"var(--os)":"var(--ink)"};
+  [["cR15","r15"],["cR1","r1"],["cR4","r4"]].forEach(([id,k])=>{$(id).textContent=s[k]==null?"–":s[k].toFixed(1);$(id).style.color=col(s[k])});
+  document.querySelectorAll("[data-tf]").forEach(b=>b.classList.toggle("on",+b.dataset.tf===ctf));
+  if(fit){const n=c.length;pc.timeScale().setVisibleLogicalRange({from:n-120,to:n+4})}
+}
+function openChart(t){
+  if(!S[t].c1.size){toast(`${nm(t)}: ingen data ennå`,"x");return}
+  if(!window.LightweightCharts){toast("Graf-biblioteket lastet ikke – sjekk nettet","x");return}
+  cur=t;$("chartBox").classList.add("open");requestAnimationFrame(()=>drawChart(true));
+}
+function closeChart(){cur=null;$("chartBox").classList.remove("open")}
+const setTf=tf=>{ctf=tf;drawChart(true)};
+
+// ---------- iPhone ----------
+$("gear").onclick=e=>{const o=$("ctrl").classList.toggle("open");e.target.setAttribute("aria-expanded",o)};
+// iOS krever et trykk før lyd kan spilles
+addEventListener("touchend",()=>{try{actx=actx||new AudioContext();if(actx.state!=="running")actx.resume()}catch(e){}},{passive:true});
+// iOS fryser fanen i bakgrunnen: koble til og hent hull når du kommer tilbake
+document.addEventListener("visibilitychange",()=>{
+  if(document.visibilityState!=="visible"||!loaded)return;
+  if(!ws||ws.readyState>1){try{ws&&(ws.onclose=null)}catch(e){}connect()}
+  resync(false);
+});
+
+// ---------- UI ----------
+document.querySelectorAll("th").forEach(th=>th.onclick=()=>{const k=th.dataset.k;sortDir=sortK===k?-sortDir:(k==="t"||k==="sig"?1:-1);sortK=k;render()});
+["period","ob","os"].forEach(id=>$(id).addEventListener("change",()=>{
+  TICKERS.forEach(t=>{if(S[t].c1.size){compute(t);checkAlerts(t,true)}});render();if(cur)drawChart(true)}));
+$("filter").onclick=e=>{onlySig=!onlySig;e.target.classList.toggle("on",onlySig);render()};
+$("sound").onclick=e=>{soundOn=!soundOn;e.target.classList.toggle("on",soundOn);e.target.textContent=soundOn?"Lyd på":"Lyd av";if(soundOn)beep("x")};
+$("notif").onclick=async e=>{
+  if(!("Notification"in window)){toast("Systemvarsler på iPhone krever at siden er lagt til på Hjem-skjerm","x");return}
+  if(!notifOn&&Notification.permission!=="granted"){const p=await Notification.requestPermission();if(p!=="granted"){toast("Systemvarsler ble ikke tillatt – du får fortsatt lyd og varsel på siden","x");return}}
+  notifOn=!notifOn;e.target.classList.toggle("on",notifOn);e.target.textContent=notifOn?"🔔 Varsler på":"🔔 Varsler av";
+};
+$("rows").addEventListener("click",e=>{const tr=e.target.closest("tr[data-t]");if(tr)openChart(tr.dataset.t)});
+$("log").addEventListener("click",e=>{const d=e.target.closest("[data-t]");if(d)openChart(d.dataset.t)});
+document.querySelectorAll("[data-tf]").forEach(b=>b.onclick=()=>setTf(+b.dataset.tf));
+$("cClose").onclick=closeChart;
+$("chartBox").addEventListener("click",e=>{if(e.target.id==="chartBox")closeChart()});
+addEventListener("keydown",e=>{if(!cur)return;if(e.key==="Escape")closeChart();
+  if(e.key==="1")setTf(15);if(e.key==="2")setTf(60);if(e.key==="3")setTf(240)});
+
+render();resync(true);
+}
+</script>
+</body>
+</html>
