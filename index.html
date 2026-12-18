@@ -57,7 +57,7 @@ h1{font-size:18px;margin:0;font-weight:700;display:flex;align-items:center;gap:1
     <label>Periode <input id="period" type="number" value="14" min="2" max="50"></label>
     <label>Overkjøpt ≥ <input id="ob" type="number" value="70" min="50" max="99"></label>
     <label>Oversolgt ≤ <input id="os" type="number" value="30" min="1" max="50"></label>
-    <span class="grp status">Varsle: <label><input type="checkbox" id="a15" checked>15m</label><label><input type="checkbox" id="a1" checked>1h</label><label><input type="checkbox" id="a4" checked>4h</label></span>
+    <span class="grp status">Varsle: <label><input type="checkbox" id="a30" checked>30m</label><label><input type="checkbox" id="a1" checked>1h</label><label><input type="checkbox" id="a4" checked>4h</label></span>
     <button class="btn" id="notif">🔔 Varsler av</button>
     <button class="btn on" id="sound">Lyd på</button>
     <button class="btn" id="filter">Vis kun signaler</button>
@@ -73,10 +73,10 @@ h1{font-size:18px;margin:0;font-weight:700;display:flex;align-items:center;gap:1
 @media(max-width:800px){.sum{grid-template-columns:repeat(3,minmax(0,1fr))}.sum div{padding:9px 12px}.sum b{font-size:22px}.sum span{font-size:11px}}
 </style>
 <section class="sum">
-  <div><b id="so15" style="color:var(--ob)">–</b><span>Overkjøpt 15m</span></div>
+  <div><b id="so30" style="color:var(--ob)">–</b><span>Overkjøpt 30m</span></div>
   <div><b id="so1" style="color:var(--ob)">–</b><span>Overkjøpt 1h</span></div>
   <div><b id="so4" style="color:var(--ob)">–</b><span>Overkjøpt 4h</span></div>
-  <div><b id="ss15" style="color:var(--os)">–</b><span>Oversolgt 15m</span></div>
+  <div><b id="ss30" style="color:var(--os)">–</b><span>Oversolgt 30m</span></div>
   <div><b id="ss1" style="color:var(--os)">–</b><span>Oversolgt 1h</span></div>
   <div><b id="ss4" style="color:var(--os)">–</b><span>Oversolgt 4h</span></div>
 </section>
@@ -122,7 +122,7 @@ td.px.fu{color:var(--os)}td.px.fd{color:var(--ob)}
 <table>
   <thead><tr>
     <th data-k="t">Ticker</th><th data-k="px">Pris</th><th data-k="ch">24t</th>
-    <th data-k="r15">RSI 15m</th><th data-k="r1">RSI 1h</th><th data-k="r4">RSI 4h</th><th data-k="sig">Signal</th>
+    <th data-k="r30">RSI 30m</th><th data-k="r1">RSI 1h</th><th data-k="r4">RSI 4h</th><th data-k="sig">Signal</th>
   </tr></thead>
   <tbody id="rows"></tbody>
 </table>
@@ -171,9 +171,9 @@ aside h2{font-size:13px;margin:0 0 10px;color:var(--mute);font-weight:600}
   <div class="cw">
     <div class="chd">
       <h3><span class="dot live" id="cDot"></span><span id="cT">–</span></h3>
-      <div class="meta"><span>Pris <b id="cPx" class="mono">–</b></span><span>RSI 15m <b id="cR15" class="mono">–</b></span><span>RSI 1h <b id="cR1" class="mono">–</b></span><span>RSI 4h <b id="cR4" class="mono">–</b></span></div>
+      <div class="meta"><span>Pris <b id="cPx" class="mono">–</b></span><span>RSI 30m <b id="cR30" class="mono">–</b></span><span>RSI 1h <b id="cR1" class="mono">–</b></span><span>RSI 4h <b id="cR4" class="mono">–</b></span></div>
       <span class="sp"></span>
-      <button class="btn" data-tf="15">15m</button>
+      <button class="btn" data-tf="30">30m</button>
       <button class="btn" data-tf="60">1h</button>
       <button class="btn" data-tf="240">4h</button>
       <button class="btn" id="cClose">Lukk ✕</button>
@@ -190,11 +190,11 @@ const TICKERS=["NVDA","ANT","SOXL","MU","SNDK","GOOGL","META","SPCX","AMZN","TSL
   "CRWV","IREN","AMD","MSTR","ORCL","MSFT","PLTR","HOOD","TQQQ","GME","ASML","ARM","SP500"];
 const NAMES={SP500:"S&P 500"},nm=t=>NAMES[t]||t;
 const DEX="xyz",API="https://api.hyperliquid.xyz/info",WS="wss://api.hyperliquid.xyz/ws";
-const M=60e3,M15=15*M,H=60*M,H4=4*H,RESYNC=180e3;
-const TFS=[["r15",15,"15m"],["r1",60,"1h"],["r4",240,"4h"]];
+const M=60e3,M30=30*M,H=60*M,H4=4*H,RESYNC=180e3;
+const TFS=[["r30",30,"30m"],["r1",60,"1h"],["r4",240,"4h"]];
 const $=id=>document.getElementById(id);
 const S={};
-TICKERS.forEach(t=>S[t]={c15:new Map(),c1:new Map(),z:{},dir:0});
+TICKERS.forEach(t=>S[t]={c30:new Map(),c1:new Map(),z:{},dir:0});
 let sortK="sig",sortDir=1,onlySig=false,soundOn=true,notifOn=false,cur=null,ctf=60;
 const dirty=new Set();
 const cfg=()=>({p:+$("period").value||14,ob:+$("ob").value||70,os:+$("os").value||30});
@@ -215,14 +215,14 @@ async function load(t,full){
   const a=await post({type:"candleSnapshot",req:{coin,interval:"1h",startTime:full?now-640*H:now-3*H,endTime:now}});
   if(!Array.isArray(a)||(full&&!a.length))throw new Error("Ingen data");
   a.forEach(k=>put(S[t].c1,k));
-  const b=await post({type:"candleSnapshot",req:{coin,interval:"15m",startTime:full?now-400*M15:now-4*M15,endTime:now}});
-  if(Array.isArray(b))b.forEach(k=>put(S[t].c15,k));
+  const b=await post({type:"candleSnapshot",req:{coin,interval:"30m",startTime:full?now-400*M30:now-3*M30,endTime:now}});
+  if(Array.isArray(b))b.forEach(k=>put(S[t].c30,k));
 }
-// live tick fra 15m-strømmen: oppdater 15m-lyset og rull inn i 1h-lyset
+// live tick fra 30m-strømmen: oppdater 30m-lyset og rull inn i 1h-lyset
 function tick(t,k){
   const s=S[t];if(!s.c1.size)return;
   const c=+k.c,prev=s.px;
-  put(s.c15,k);
+  put(s.c30,k);
   const b=Math.floor(k.t/H)*H,x=s.c1.get(b);
   if(x){x.c=c;x.h=Math.max(x.h,+k.h);x.l=Math.min(x.l,+k.l)}
   else s.c1.set(b,{t:b,o:+k.o,h:+k.h,l:+k.l,c});
@@ -231,7 +231,7 @@ function tick(t,k){
 }
 function series(t,tf){
   const s=S[t];
-  if(tf===15)return [...s.c15.values()].sort((a,b)=>a.t-b.t);
+  if(tf===30)return [...s.c30.values()].sort((a,b)=>a.t-b.t);
   const c=[...s.c1.values()].sort((a,b)=>a.t-b.t);
   if(tf===60)return c;
   const m=new Map();
@@ -250,7 +250,7 @@ function compute(t){
   const s=S[t],{p}=cfg();
   for(const[k,tf]of TFS){const c=series(t,tf);s[k]=c.length?rsiArr(c.map(x=>x.c),p).at(-1):null}
   const c1=series(t,60);if(!c1.length)return;
-  s.px=S[t].c15.size?[...s.c15.values()].reduce((a,b)=>b.t>a.t?b:a).c:c1.at(-1).c;
+  s.px=S[t].c30.size?[...s.c30.values()].reduce((a,b)=>b.t>a.t?b:a).c:c1.at(-1).c;
   const ago=s.c1.get(c1.at(-1).t-24*H);
   s.ch=ago?(s.px/ago.c-1)*100:null;
 }
@@ -267,7 +267,7 @@ function checkAlerts(t,silent){
     const z=zone(s[k]);if(z==null)return;
     const was=s.z[k];s.z[k]=z;
     if(silent||was===undefined||z===was||z==="n")return;
-    if(!$({15:"a15",60:"a1",240:"a4"}[tf]).checked)return;
+    if(!$({30:"a30",60:"a1",240:"a4"}[tf]).checked)return;
     msgs.push([z,`${nm(t)} ${word(z).toUpperCase()} på ${lbl} (RSI ${s[k].toFixed(1)})`]);
   });
   const z=zs(s);
@@ -316,7 +316,7 @@ function render(){
   let list=TICKERS.map(t=>({t,...S[t],sig:sigRank(S[t])}));
   const cnt={};TFS.forEach(([k,tf])=>{cnt["o"+tf]=0;cnt["s"+tf]=0});
   list.forEach(r=>TFS.forEach(([k,tf])=>{const z=zone(r[k]);if(z==="ob")cnt["o"+tf]++;if(z==="os")cnt["s"+tf]++}));
-  [["so15","o15"],["so1","o60"],["so4","o240"],["ss15","s15"],["ss1","s60"],["ss4","s240"]].forEach(([id,k])=>$(id).textContent=cnt[k]);
+  [["so30","o30"],["so1","o60"],["so4","o240"],["ss30","s30"],["ss1","s60"],["ss4","s240"]].forEach(([id,k])=>$(id).textContent=cnt[k]);
   if(onlySig)list=list.filter(r=>r.sig<2);
   list.sort((a,b)=>{let x=a[sortK],y=b[sortK];
     if(sortK==="t")return nm(x).localeCompare(nm(y))*sortDir;
@@ -327,9 +327,9 @@ function render(){
     const fl=r.lastTick&&Date.now()-r.lastTick<1500?(r.dir>0?"fu":r.dir<0?"fd":""):"";
     return `<tr class="${hot} ${both}" data-t="${r.t}" title="Klikk for graf"><td class="tk">${nm(r.t)}</td><td class="mono px ${fl}">${fmt(r.px,dec(r.px))}</td>
     <td class="mono ch ${r.ch>0?"up":r.ch<0?"dn":""}">${r.ch==null?"–":(r.ch>0?"+":"")+r.ch.toFixed(2)+"%"}</td>
-    <td class="ra" data-l="RSI 15m">${rsiCell(r.r15)}</td><td class="rb" data-l="RSI 1h">${rsiCell(r.r1)}</td><td class="rc" data-l="RSI 4h">${rsiCell(r.r4)}</td><td class="sg">${sigCell(r)}</td></tr>`}).join("")
+    <td class="ra" data-l="RSI 30m">${rsiCell(r.r30)}</td><td class="rb" data-l="RSI 1h">${rsiCell(r.r1)}</td><td class="rc" data-l="RSI 4h">${rsiCell(r.r4)}</td><td class="sg">${sigCell(r)}</td></tr>`}).join("")
     ||`<tr><td colspan="7" class="status" style="padding:20px">Ingen aksjer i overkjøpt/oversolgt akkurat nå.</td></tr>`;
-  const o=cnt.o15+cnt.o60+cnt.o240,u=cnt.s15+cnt.s60+cnt.s240;
+  const o=cnt.o30+cnt.o60+cnt.o240,u=cnt.s30+cnt.s60+cnt.s240;
   document.title=`RSI · ${o} OB · ${u} OS`;
 }
 
@@ -360,7 +360,7 @@ function setLive(state){
 function connect(){
   try{ws=new WebSocket(WS)}catch(e){setLive("err");return}
   ws.onopen=()=>{backoff=1000;setLive("live");
-    TICKERS.forEach(t=>ws.send(JSON.stringify({method:"subscribe",subscription:{type:"candle",coin:`${DEX}:${t}`,interval:"15m"}})));
+    TICKERS.forEach(t=>ws.send(JSON.stringify({method:"subscribe",subscription:{type:"candle",coin:`${DEX}:${t}`,interval:"30m"}})));
     clearInterval(ping);ping=setInterval(()=>ws.readyState===1&&ws.send(JSON.stringify({method:"ping"})),45e3)};
   ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch{return}
     if(m.channel!=="candle"||!m.data)return;
@@ -406,7 +406,7 @@ function drawChart(fit){
   osL=rs.createPriceLine({price:os,color:"#3ddc97",lineStyle:2,lineWidth:1,axisLabelVisible:true,title:"OS"});
   $("cT").textContent=nm(cur);$("cPx").textContent=fmt(s.px,d);
   const col=v=>{const z=zone(v);return z==="ob"?"var(--ob)":z==="os"?"var(--os)":"var(--ink)"};
-  [["cR15","r15"],["cR1","r1"],["cR4","r4"]].forEach(([id,k])=>{$(id).textContent=s[k]==null?"–":s[k].toFixed(1);$(id).style.color=col(s[k])});
+  [["cR30","r30"],["cR1","r1"],["cR4","r4"]].forEach(([id,k])=>{$(id).textContent=s[k]==null?"–":s[k].toFixed(1);$(id).style.color=col(s[k])});
   document.querySelectorAll("[data-tf]").forEach(b=>b.classList.toggle("on",+b.dataset.tf===ctf));
   if(fit){const n=c.length;pc.timeScale().setVisibleLogicalRange({from:n-120,to:n+4})}
 }
@@ -446,10 +446,10 @@ document.querySelectorAll("[data-tf]").forEach(b=>b.onclick=()=>setTf(+b.dataset
 $("cClose").onclick=closeChart;
 $("chartBox").addEventListener("click",e=>{if(e.target.id==="chartBox")closeChart()});
 addEventListener("keydown",e=>{if(!cur)return;if(e.key==="Escape")closeChart();
-  if(e.key==="1")setTf(15);if(e.key==="2")setTf(60);if(e.key==="3")setTf(240)});
+  if(e.key==="1")setTf(30);if(e.key==="2")setTf(60);if(e.key==="3")setTf(240)});
 
 window.RSI={S,TFS,TICKERS,zone,nm,toast,beep,dec,loaded:()=>loaded};render();resync(true);
 }
 </script>
-<script src="paper.js?v=8"></script></body>
+<script src="paper.js?v=9"></script></body>
 </html>
