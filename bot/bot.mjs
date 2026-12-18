@@ -23,7 +23,7 @@ if (!st || st.reset !== cfg.reset) {
   console.log(st ? "Nullstiller (reset endret)" : "Ny tilstand");
   st = { reset: cfg.reset, created: Date.now(), bots: {}, prev: {}, checked: {}, runs: 0 };
 }
-for (const [k] of BOTS) { st.bots[k] ??= { cash: cfg.start, pos: {}, hist: [] }; st.prev[k] ??= {}; }
+for (const [k] of BOTS) { st.bots[k] ??= { cash: cfg.start, pos: {}, hist: [] }; st.prev[k] ??= {}; } st.done ??= {}; for (const [k] of BOTS) st.done[k] ??= {};
 st.checked ??= {};
 
 // ---------- data ----------
@@ -69,13 +69,14 @@ const pnl = (p, price) => (price - p.entry) * p.qty * p.side;
 function equity(b, px) { let e = b.cash; for (const t in b.pos) { const p = b.pos[t]; e += p.margin + pnl(p, px[t] ?? p.entry) } return e }
 function open(k, t, side, price, px, now) {
   const b = st.bots[k];
-  if (b.pos[t] || Object.keys(b.pos).length >= cfg.maxPos || (side < 0 && !cfg.shorts)) return;
+  if (b.pos[t] || Object.keys(b.pos).length >= cfg.maxPos || (side < 0 && !cfg.shorts)) return false;
   const margin = equity(b, px) * cfg.size / 100, notional = margin * cfg.lev, fee = notional * cfg.fee / 100;
-  if (margin + fee > b.cash || margin < 1) return;
+  if (margin + fee > b.cash || margin < 1) return false;
   b.cash -= margin + fee;
   const sl = price * (1 - side * cfg.sl / 100), tp = price * (1 + side * cfg.sl * cfg.rr / 100), liq = price * (1 - side * 0.9 / cfg.lev);
   b.pos[t] = { side, entry: price, qty: notional / price, margin, lev: cfg.lev, fee, time: now, sl, tp, liq };
   console.log(`${k}: ${side > 0 ? "LONG" : "SHORT"} ${t} @ ${price}`);
+  return true;
 }
 function close(k, t, price, why, now) {
   const b = st.bots[k], p = b.pos[t];
@@ -130,10 +131,12 @@ for (const t of TICKERS) {
     if (p && cfg.exitRsi > 0 && r != null && (p.side > 0 ? r >= cfg.exitRsi : r <= cfg.exitRsi)) close(k, t, px[t], "RSI normalisert", now);
     const cur = k === "multi" ? multi : z[k];
     if (cur == null) continue;
-    const was = st.prev[k][t]; st.prev[k][t] = cur;
-    if (!cfg.on[k] || was === undefined || was === cur) continue;
-    if (cur === "os") open(k, t, 1, px[t], px, now);
-    else if (cur === "ob") open(k, t, -1, px[t], px, now);
+    st.prev[k][t] = cur;
+    // Én handel per sone-episode: går inn så lenge aksjen står i sonen (også signaler som allerede sto),
+    // men ikke på nytt før den har vært nøytral igjen (hindrer gjentatte innganger etter stop-loss).
+    if (cur === "n") { delete st.done[k][t]; continue; }
+    if (!cfg.on[k] || st.done[k][t] === cur) continue;
+    if (open(k, t, cur === "os" ? 1 : -1, px[t], px, now)) st.done[k][t] = cur;
   }
 }
 st.lastRun = now; st.runs = (st.runs || 0) + 1; st.errors = errs;
