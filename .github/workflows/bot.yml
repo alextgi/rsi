@@ -11,7 +11,7 @@ concurrency:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -23,10 +23,24 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           URL="https://x-access-token:${TOKEN}@github.com/${REPO}.git"
+          export GIT_HTTP_LOW_SPEED_LIMIT=1000 GIT_HTTP_LOW_SPEED_TIME=20
           mkdir -p data
-          if git ls-remote --exit-code --heads "$URL" data >/dev/null 2>&1; then
-            git clone -q --depth 1 --branch data "$URL" data-old && cp data-old/state.json data/ || true
-          fi
+          # 0 = grenen finnes, 2 = finnes ikke (første kjøring). Alt annet = nettverksfeil -> prøv igjen.
+          for i in 1 2 3 4; do
+            rc=0; timeout 45 git ls-remote --exit-code --heads "$URL" data >/dev/null 2>&1 || rc=$?
+            if [ $rc -eq 0 ] || [ $rc -eq 2 ]; then break; fi
+            echo "GitHub svarte ikke (forsøk $i), prøver igjen ..."; sleep 15
+          done
+          if [ $rc -eq 2 ]; then echo "Ingen lagret tilstand ennå - starter nytt"; exit 0; fi
+          if [ $rc -ne 0 ]; then echo "::error::Fikk ikke hentet lagret tilstand - avbryter så historikken ikke overskrives"; exit 1; fi
+          for i in 1 2 3; do
+            rm -rf data-old
+            if timeout 60 git clone -q --depth 1 --branch data "$URL" data-old && [ -s data-old/state.json ]; then
+              cp data-old/state.json data/; echo "Tilstand hentet"; exit 0
+            fi
+            echo "Kloning feilet (forsøk $i), prøver igjen ..."; sleep 15
+          done
+          echo "::error::Fikk ikke hentet lagret tilstand - avbryter så historikken ikke overskrives"; exit 1
       - name: Kjør boter
         run: node bot/bot.mjs
       - name: Lagre tilstand
