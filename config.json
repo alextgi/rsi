@@ -1,14 +1,14 @@
 {
-  "on": { "r30": true, "r1": true, "r4": true, "multi": true },
-  "shorts": true,
-  "size": 10,
-  "lev": 2,
-  "sl": 3,
-  "rr": 3,
-  "exitRsi": 0,
-  "maxPos": 5,
-  "fee": 0.05,
-  "confirm": true,
-  "trend": true,
-  "reset": 0
+"on": { "r30": true, "r1": true, "r4": true, "multi": true },
+"shorts": true,
+"size": 10,
+"lev": 2,
+"sl": 3,
+"rr": 3,
+"exitRsi": 0,
+"maxPos": 5,
+"fee": 0.05,
+"confirm": true,
+"trend": true,
+"reset": 1
 }
