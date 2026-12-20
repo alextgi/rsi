@@ -51,7 +51,7 @@ h1{font-size:18px;margin:0;font-weight:700;display:flex;align-items:center;gap:1
 .btn:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
 </style>
 <header>
-  <h1><span class="dot" id="dot"></span>RSI-monitor <span class="status" style="font-weight:400">trade[XYZ] · Hyperliquid · <span id="ws">kobler til…</span></span></h1>
+  <h1><span class="dot" id="dot"></span>RSI-monitor <span class="status" style="font-weight:400">trade[XYZ] + BTC/ETH · Hyperliquid · <span id="ws">kobler til…</span></span></h1>
   <button class="btn mob" id="gear" aria-expanded="false">⚙︎ Innstillinger</button>
   <div class="ctrl" id="ctrl">
     <label>Periode <input id="period" type="number" value="14" min="2" max="50"></label>
@@ -187,9 +187,10 @@ aside h2{font-size:13px;margin:0 0 10px;color:var(--mute);font-weight:600}
 <script>
 {
 const TICKERS=["NVDA","ANT","SOXL","MU","SNDK","GOOGL","META","SPCX","AMZN","TSLA","AAPL","NBIS",
-  "CRWV","IREN","AMD","MSTR","ORCL","MSFT","PLTR","HOOD","TQQQ","GME","ASML","ARM","SP500"];
+  "CRWV","IREN","AMD","MSTR","ORCL","MSFT","PLTR","HOOD","TQQQ","GME","ASML","ARM","SP500","BTC","ETH"];
 const NAMES={SP500:"S&P 500"},nm=t=>NAMES[t]||t;
 const DEX="xyz",API="https://api.hyperliquid.xyz/info",WS="wss://api.hyperliquid.xyz/ws";
+const CRYPTO=new Set(["BTC","ETH"]),coinOf=t=>CRYPTO.has(t)?t:`${DEX}:${t}`; // BTC/ETH ligger på Hyperliquids hovedbørs
 const M=60e3,M30=30*M,H=60*M,H4=4*H,RESYNC=180e3;
 const TFS=[["r30",30,"30m"],["r1",60,"1h"],["r4",240,"4h"]];
 const $=id=>document.getElementById(id);
@@ -211,7 +212,7 @@ async function post(body,tries=4){
 }
 const put=(map,k)=>map.set(k.t,{t:k.t,o:+k.o,h:+k.h,l:+k.l,c:+k.c});
 async function load(t,full){
-  const now=Date.now(),coin=`${DEX}:${t}`;
+  const now=Date.now(),coin=coinOf(t);
   const a=await post({type:"candleSnapshot",req:{coin,interval:"1h",startTime:full?now-640*H:now-3*H,endTime:now}});
   if(!Array.isArray(a)||(full&&!a.length))throw new Error("Ingen data");
   a.forEach(k=>put(S[t].c1,k));
@@ -360,7 +361,7 @@ function setLive(state){
 function connect(){
   try{ws=new WebSocket(WS)}catch(e){setLive("err");return}
   ws.onopen=()=>{backoff=1000;setLive("live");
-    TICKERS.forEach(t=>ws.send(JSON.stringify({method:"subscribe",subscription:{type:"candle",coin:`${DEX}:${t}`,interval:"30m"}})));
+    TICKERS.forEach(t=>ws.send(JSON.stringify({method:"subscribe",subscription:{type:"candle",coin:coinOf(t),interval:"30m"}})));
     clearInterval(ping);ping=setInterval(()=>ws.readyState===1&&ws.send(JSON.stringify({method:"ping"})),45e3)};
   ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch{return}
     if(m.channel!=="candle"||!m.data)return;
@@ -451,5 +452,5 @@ addEventListener("keydown",e=>{if(!cur)return;if(e.key==="Escape")closeChart();
 window.RSI={S,TFS,TICKERS,zone,nm,toast,beep,dec,loaded:()=>loaded};render();resync(true);
 }
 </script>
-<script src="paper.js?v=9"></script></body>
+<script src="paper.js?v=10"></script></body>
 </html>
