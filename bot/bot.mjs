@@ -11,10 +11,10 @@ const M = 60e3, M30 = 30 * M, H = 60 * M, H4 = 4 * H;
 const TFS = [["r30", M30], ["r1", H], ["r4", H4]];
 const BOTS = [["r30", "30m"], ["r1", "1h"], ["r4", "4h"], ["multi", "2+ tidsrammer"]];
 const STATE = process.env.STATE_FILE || "data/state.json";
-const CANDLES = 1000; // 30m-lys ≈ 21 dager historikk (nok til 4h-RSI)
+const CANDLES = 1800; // 30m-lys ≈ 37 dager historikk (nok til 4h-RSI og 200-snitt på 4h)
 
 const DEF = { on: { r30: true, r1: true, r4: true, multi: true }, shorts: true, size: 10, lev: 2, sl: 3, rr: 3,
-  exitRsi: 0, fee: 0.05, maxPos: 5, start: 10000, period: 14, ob: 70, os: 30, reset: 0, confirm: true };
+  exitRsi: 0, fee: 0.05, maxPos: 5, start: 10000, period: 14, ob: 70, os: 30, reset: 0, confirm: true, trend: true, trendLen: 200 };
 let user = {};
 try { user = JSON.parse(fs.readFileSync(process.env.CONFIG_FILE || "config.json", "utf8")) } catch (e) { console.log("Ingen config.json – bruker standard") }
 const cfg = { ...DEF, ...user, on: { ...DEF.on, ...(user.on || {}) } };
@@ -64,6 +64,7 @@ function rsi(cl, p) {
   for (let i = p + 1; i < cl.length; i++) { const d = cl[i] - cl[i - 1]; g = (g * (p - 1) + Math.max(d, 0)) / p; l = (l * (p - 1) + Math.max(-d, 0)) / p }
   return l === 0 ? 100 : 100 - 100 / (1 + g / l);
 }
+const sma = (cl, n) => cl.length < n ? null : cl.slice(-n).reduce((a, b) => a + b, 0) / n;
 const zone = r => r == null ? null : r >= cfg.ob ? "ob" : r <= cfg.os ? "os" : "n";
 
 // ---------- handel ----------
@@ -110,20 +111,29 @@ function checkExits(k, t, c, since, now) {
 }
 
 // ---------- kjøring ----------
-const now = Date.now(), px = {}, rs = {}, errs = [];
+const now = Date.now(), px = {}, rs = {}, ma = {}, errs = [];
 for (const t of TICKERS) {
   try {
     const c = await candles(t, now);
     px[t] = c.at(-1).c;
     rs[t] = Object.fromEntries(TFS.map(([k, size]) => [k, rsi(agg(c, size).map(x => x.c), cfg.period)]));
+    ma[t] = sma(agg(c, H4).map(x => x.c), cfg.trendLen);
     const since = st.checked[t] || now;
     for (const [k] of BOTS) checkExits(k, t, c, since, now);
     st.checked[t] = now;
   } catch (e) { errs.push(`${t}: ${e.message}`) }
   await sleep(+(process.env.GAP ?? 1200));
 }
+// Trendfilter: short kun under 200-snittet på 4h, long kun over (mangler data -> ingen filter)
+const withTrend = (t, side) => !cfg.trend || ma[t] == null || (side > 0 ? px[t] > ma[t] : px[t] < ma[t]);
+function tryOpen(k, t, side) {
+  if (!withTrend(t, side)) { console.log(`${k}: hoppet over ${side > 0 ? "LONG" : "SHORT"} ${t} (mot trenden, 200-snitt ${ma[t].toFixed(2)})`); return false; }
+  return open(k, t, side, px[t], px, now);
+}
+st.trend = {};
 for (const t of TICKERS) {
   if (px[t] == null) continue;
+  if (ma[t] != null) st.trend[t] = px[t] > ma[t] ? "up" : "down";
   const z = Object.fromEntries(TFS.map(([k]) => [k, zone(rs[t][k])]));
   const zl = Object.values(z);
   const multi = zl.includes(null) ? null : zl.filter(x => x === "ob").length >= 2 ? "ob" : zl.filter(x => x === "os").length >= 2 ? "os" : "n";
@@ -139,16 +149,20 @@ for (const t of TICKERS) {
     if (cfg.confirm) {
       // Bekreftet inngang: vent til RSI har vært i sonen og så går tilbake ut
       // (short når den faller under 70 igjen, long når den stiger over 30 igjen).
-      if (cur === "n" && (was === "ob" || was === "os")) open(k, t, was === "os" ? 1 : -1, px[t], px, now);
+      if (cur === "n" && (was === "ob" || was === "os")) tryOpen(k, t, was === "os" ? 1 : -1);
     } else {
       // Rask inngang: går inn så lenge aksjen står i sonen, én handel per sone-episode.
-      if (cur !== "n" && st.done[k][t] !== cur && open(k, t, cur === "os" ? 1 : -1, px[t], px, now)) st.done[k][t] = cur;
+      if (cur !== "n" && st.done[k][t] !== cur && tryOpen(k, t, cur === "os" ? 1 : -1)) st.done[k][t] = cur;
     }
   }
 }
 st.lastRun = now; st.runs = (st.runs || 0) + 1; st.errors = errs;
-st.cfg = { on: cfg.on, shorts: cfg.shorts, size: cfg.size, lev: cfg.lev, sl: cfg.sl, rr: cfg.rr, exitRsi: cfg.exitRsi, fee: cfg.fee, maxPos: cfg.maxPos, start: cfg.start, confirm: cfg.confirm };
+st.cfg = { on: cfg.on, shorts: cfg.shorts, size: cfg.size, lev: cfg.lev, sl: cfg.sl, rr: cfg.rr, exitRsi: cfg.exitRsi, fee: cfg.fee, maxPos: cfg.maxPos, start: cfg.start, confirm: cfg.confirm, trend: cfg.trend, trendLen: cfg.trendLen };
 st.equity = Object.fromEntries(BOTS.map(([k]) => [k, equity(st.bots[k], px)]));
+// Utvikling over tid: ett punkt per 15 min, maks ca. 2 måneder
+st.eqHist ??= [[st.created, ...BOTS.map(() => cfg.start)]];
+if (now - st.eqHist.at(-1)[0] >= 15 * M) st.eqHist.push([now, ...BOTS.map(([k]) => Math.round(st.equity[k] * 100) / 100)]);
+if (st.eqHist.length > 6000) st.eqHist.splice(1, st.eqHist.length - 6000);
 fs.mkdirSync(STATE.replace(/\/[^/]*$/, "") || ".", { recursive: true });
 fs.writeFileSync(STATE, JSON.stringify(st));
 console.log(`Ferdig: ${Object.keys(px).length}/${TICKERS.length} tickere, ${errs.length} feil`, errs.join("; "));
