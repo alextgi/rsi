@@ -4,7 +4,9 @@ import fs from "node:fs";
 
 const API = "https://api.hyperliquid.xyz/info", DEX = "xyz";
 const TICKERS = ["NVDA","ANT","SOXL","MU","SNDK","GOOGL","META","SPCX","AMZN","TSLA","AAPL","NBIS",
-  "CRWV","IREN","AMD","MSTR","ORCL","MSFT","PLTR","HOOD","TQQQ","GME","ASML","ARM","SP500"];
+  "CRWV","IREN","AMD","MSTR","ORCL","MSFT","PLTR","HOOD","TQQQ","GME","ASML","ARM","SP500","BTC","ETH"];
+const CRYPTO = new Set(["BTC", "ETH"]); // ligger på Hyperliquids hovedbørs, ikke xyz
+const coinOf = t => CRYPTO.has(t) ? t : `${DEX}:${t}`;
 const M = 60e3, M30 = 30 * M, H = 60 * M, H4 = 4 * H;
 const TFS = [["r30", M30], ["r1", H], ["r4", H4]];
 const BOTS = [["r30", "30m"], ["r1", "1h"], ["r4", "4h"], ["multi", "2+ tidsrammer"]];
@@ -12,7 +14,7 @@ const STATE = process.env.STATE_FILE || "data/state.json";
 const CANDLES = 1000; // 30m-lys ≈ 21 dager historikk (nok til 4h-RSI)
 
 const DEF = { on: { r30: true, r1: true, r4: true, multi: true }, shorts: true, size: 10, lev: 2, sl: 3, rr: 3,
-  exitRsi: 0, fee: 0.05, maxPos: 5, start: 10000, period: 14, ob: 70, os: 30, reset: 0 };
+  exitRsi: 0, fee: 0.05, maxPos: 5, start: 10000, period: 14, ob: 70, os: 30, reset: 0, confirm: true };
 let user = {};
 try { user = JSON.parse(fs.readFileSync(process.env.CONFIG_FILE || "config.json", "utf8")) } catch (e) { console.log("Ingen config.json – bruker standard") }
 const cfg = { ...DEF, ...user, on: { ...DEF.on, ...(user.on || {}) } };
@@ -40,7 +42,7 @@ async function post(body) {
   throw new Error("Rate limit");
 }
 async function candles(t, now) {
-  const a = await post({ type: "candleSnapshot", req: { coin: `${DEX}:${t}`, interval: "30m", startTime: now - CANDLES * M30, endTime: now } });
+  const a = await post({ type: "candleSnapshot", req: { coin: coinOf(t), interval: "30m", startTime: now - CANDLES * M30, endTime: now } });
   if (!Array.isArray(a) || !a.length) throw new Error("Ingen data");
   return a.map(k => ({ t: k.t, o: +k.o, h: +k.h, l: +k.l, c: +k.c })).sort((x, y) => x.t - y.t);
 }
@@ -131,16 +133,21 @@ for (const t of TICKERS) {
     if (p && cfg.exitRsi > 0 && r != null && (p.side > 0 ? r >= cfg.exitRsi : r <= cfg.exitRsi)) close(k, t, px[t], "RSI normalisert", now);
     const cur = k === "multi" ? multi : z[k];
     if (cur == null) continue;
-    st.prev[k][t] = cur;
-    // Én handel per sone-episode: går inn så lenge aksjen står i sonen (også signaler som allerede sto),
-    // men ikke på nytt før den har vært nøytral igjen (hindrer gjentatte innganger etter stop-loss).
-    if (cur === "n") { delete st.done[k][t]; continue; }
-    if (!cfg.on[k] || st.done[k][t] === cur) continue;
-    if (open(k, t, cur === "os" ? 1 : -1, px[t], px, now)) st.done[k][t] = cur;
+    const was = st.prev[k][t]; st.prev[k][t] = cur;
+    if (cur === "n") delete st.done[k][t];
+    if (!cfg.on[k]) continue;
+    if (cfg.confirm) {
+      // Bekreftet inngang: vent til RSI har vært i sonen og så går tilbake ut
+      // (short når den faller under 70 igjen, long når den stiger over 30 igjen).
+      if (cur === "n" && (was === "ob" || was === "os")) open(k, t, was === "os" ? 1 : -1, px[t], px, now);
+    } else {
+      // Rask inngang: går inn så lenge aksjen står i sonen, én handel per sone-episode.
+      if (cur !== "n" && st.done[k][t] !== cur && open(k, t, cur === "os" ? 1 : -1, px[t], px, now)) st.done[k][t] = cur;
+    }
   }
 }
 st.lastRun = now; st.runs = (st.runs || 0) + 1; st.errors = errs;
-st.cfg = { on: cfg.on, shorts: cfg.shorts, size: cfg.size, lev: cfg.lev, sl: cfg.sl, rr: cfg.rr, exitRsi: cfg.exitRsi, fee: cfg.fee, maxPos: cfg.maxPos, start: cfg.start };
+st.cfg = { on: cfg.on, shorts: cfg.shorts, size: cfg.size, lev: cfg.lev, sl: cfg.sl, rr: cfg.rr, exitRsi: cfg.exitRsi, fee: cfg.fee, maxPos: cfg.maxPos, start: cfg.start, confirm: cfg.confirm };
 st.equity = Object.fromEntries(BOTS.map(([k]) => [k, equity(st.bots[k], px)]));
 fs.mkdirSync(STATE.replace(/\/[^/]*$/, "") || ".", { recursive: true });
 fs.writeFileSync(STATE, JSON.stringify(st));
