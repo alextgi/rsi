@@ -9,5 +9,6 @@
   "maxPos": 5,
   "fee": 0.05,
   "confirm": true,
+  "trend": true,
   "reset": 0
 }
