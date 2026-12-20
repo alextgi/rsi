@@ -171,7 +171,7 @@ aside h2{font-size:13px;margin:0 0 10px;color:var(--mute);font-weight:600}
   <div class="cw">
     <div class="chd">
       <h3><span class="dot live" id="cDot"></span><span id="cT">–</span></h3>
-      <div class="meta"><span>Pris <b id="cPx" class="mono">–</b></span><span>RSI 30m <b id="cR30" class="mono">–</b></span><span>RSI 1h <b id="cR1" class="mono">–</b></span><span>RSI 4h <b id="cR4" class="mono">–</b></span></div>
+      <div class="meta"><span>Pris <b id="cPx" class="mono">–</b></span><span>RSI 30m <b id="cR30" class="mono">–</b></span><span>RSI 1h <b id="cR1" class="mono">–</b></span><span>RSI 4h <b id="cR4" class="mono">–</b></span><span><i style="display:inline-block;width:14px;height:2px;background:#ffb648;vertical-align:3px;margin-right:5px"></i>200-snitt 4h <b id="cMa" class="mono">–</b></span></div>
       <span class="sp"></span>
       <button class="btn" data-tf="30">30m</button>
       <button class="btn" data-tf="60">1h</button>
@@ -213,7 +213,7 @@ async function post(body,tries=4){
 const put=(map,k)=>map.set(k.t,{t:k.t,o:+k.o,h:+k.h,l:+k.l,c:+k.c});
 async function load(t,full){
   const now=Date.now(),coin=coinOf(t);
-  const a=await post({type:"candleSnapshot",req:{coin,interval:"1h",startTime:full?now-640*H:now-3*H,endTime:now}});
+  const a=await post({type:"candleSnapshot",req:{coin,interval:"1h",startTime:full?now-1400*H:now-3*H,endTime:now}});
   if(!Array.isArray(a)||(full&&!a.length))throw new Error("Ingen data");
   a.forEach(k=>put(S[t].c1,k));
   const b=await post({type:"candleSnapshot",req:{coin,interval:"30m",startTime:full?now-400*M30:now-3*M30,endTime:now}});
@@ -378,7 +378,10 @@ setInterval(()=>{
 },1000);
 
 // ---------- graf ----------
-let pc,rc,cs,rs,obL,osL,lastTf=null;
+let pc,rc,cs,rs,ms,obL,osL,lastTf=null;
+const TLEN=200;
+function smaArr(v,n){const o=new Array(v.length).fill(null);let sum=0;for(let i=0;i<v.length;i++){sum+=v[i];if(i>=n)sum-=v[i-n];if(i>=n-1)o[i]=sum/n}return o}
+function ma4h(t){const c4=series(t,240),m=smaArr(c4.map(x=>x.c),TLEN),out=new Map();c4.forEach((x,i)=>out.set(x.t,m[i]));return out}
 const TZ=-new Date().getTimezoneOffset()*60;
 function initCharts(){
   if(pc)return true;if(!window.LightweightCharts)return false;
@@ -387,6 +390,7 @@ function initCharts(){
     timeScale:{borderColor:"#1f242c",timeVisible:true,secondsVisible:false},crosshair:{mode:0},autoSize:true};
   pc=LC.createChart($("cPrice"),base);rc=LC.createChart($("cRsi"),base);
   cs=pc.addCandlestickSeries({upColor:"#3ddc97",downColor:"#ff5d5d",borderVisible:false,wickUpColor:"#3ddc97",wickDownColor:"#ff5d5d"});
+  ms=pc.addLineSeries({color:"#ffb648",lineWidth:2,priceLineVisible:false,lastValueVisible:true,crosshairMarkerVisible:false,title:"200-snitt 4h"});
   rs=rc.addLineSeries({color:"#7aa2ff",lineWidth:2,priceLineVisible:false,autoscaleInfoProvider:()=>({priceRange:{minValue:0,maxValue:100}})});
   let lock=false;
   const sync=(a,b)=>a.timeScale().subscribeVisibleLogicalRangeChange(r=>{if(lock||!r)return;lock=true;b.timeScale().setVisibleLogicalRange(r);lock=false});
@@ -399,8 +403,13 @@ function drawChart(fit){
   cs.applyOptions({priceFormat:{type:"price",precision:d,minMove:1/10**d}});
   const bars=c.map(x=>({time:x.t/1000+TZ,open:x.o,high:x.h,low:x.l,close:x.c}));
   const rl=c.map((x,i)=>r[i]==null?{time:x.t/1000+TZ}:{time:x.t/1000+TZ,value:r[i]});
-  if(fit||lastTf!==ctf){cs.setData(bars);rs.setData(rl)}
-  else if(bars.length){cs.update(bars.at(-1));if(rl.at(-1)?.value!=null)rs.update(rl.at(-1))}
+  const mm=ma4h(cur),ml=c.map(x=>{const v=mm.get(Math.floor(x.t/H4)*H4);return v==null?{time:x.t/1000+TZ}:{time:x.t/1000+TZ,value:v}});
+  ms.applyOptions({priceFormat:{type:"price",precision:d,minMove:1/10**d}});
+  if(fit||lastTf!==ctf){cs.setData(bars);rs.setData(rl);ms.setData(ml)}
+  else if(bars.length){cs.update(bars.at(-1));if(rl.at(-1)?.value!=null)rs.update(rl.at(-1));if(ml.at(-1)?.value!=null)ms.update(ml.at(-1))}
+  const mv=ml.at(-1)?.value;
+  $("cMa").textContent=mv==null?"–":fmt(mv,d)+(s.px==null?"":s.px>mv?" ↑ over":" ↓ under");
+  $("cMa").style.color=mv==null||s.px==null?"var(--ink)":s.px>mv?"var(--os)":"var(--ob)";
   lastTf=ctf;
   if(obL)rs.removePriceLine(obL);if(osL)rs.removePriceLine(osL);
   obL=rs.createPriceLine({price:ob,color:"#ff5d5d",lineStyle:2,lineWidth:1,axisLabelVisible:true,title:"OB"});
