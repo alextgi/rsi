@@ -8,5 +8,6 @@
   "exitRsi": 0,
   "maxPos": 5,
   "fee": 0.05,
+  "confirm": true,
   "reset": 0
 }
