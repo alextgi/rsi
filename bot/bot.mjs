@@ -186,23 +186,26 @@ function claudeOpen(t, side, notional) {
   for (const t in b.pos) if (b.pos[t].exitAt && now >= b.pos[t].exitAt && px[t] != null) close("claude", t, px[t], "Tidsstopp", now);
   const day = Math.floor(now / DAY), wd = new Date(now).getUTCDay(), iso = new Date(now).toISOString().slice(0, 10);
   const entryT = day * DAY + usOpenUTC(day) * H;
-  st.claudeInfo = { next: null, last: st.claudeInfo?.last ?? null, day: st.claudeInfo?.day ?? null };
+  st.claudeInfo = { next: null, last: st.claudeInfo?.last ?? null, day: st.claudeInfo?.day ?? null, picks: st.claudeInfo?.picks ?? [], rank: null };
   const tradeDay = wd >= 1 && wd <= 5 && !US_HOLIDAYS.has(iso);
+  // Rangering (avkastning siste lookback-timer) – lagres hver kjøring så appen kan vise den
+  const sc = [];
+  for (const t of TICKERS) {
+    if (CRYPTO.has(t) || !C[t] || px[t] == null) continue;
+    const p0 = priceAt(C[t], now - CC.lookback * H);
+    if (p0) sc.push({ t, s: Math.log(px[t] / p0) });
+  }
+  sc.sort((a, b) => b.s - a.s);
+  st.claudeInfo.rank = { time: now, list: sc.map(x => [x.t, Math.round(x.s * 1e4) / 1e4]) };
   if (cfg.on.claude && tradeDay && now >= entryT && now < entryT + CC.window * M && st.claudeInfo.day !== iso && !Object.keys(b.pos).length) {
-    const sc = [];
-    for (const t of TICKERS) {
-      if (CRYPTO.has(t) || !C[t] || px[t] == null) continue;
-      const p0 = priceAt(C[t], now - CC.lookback * H);
-      if (p0) sc.push({ t, s: Math.log(px[t] / p0) });
-    }
     if (sc.length >= 10) {
-      sc.sort((a, b) => b.s - a.s);
       const E = equity(b, px), each = E * CC.gross / (2 * CC.k);
       const longs = sc.slice(0, CC.k), shorts = sc.slice(-CC.k);
       console.log("claude: rangering " + sc.map(x => `${x.t} ${(x.s * 100).toFixed(1)}%`).join(", "));
       for (const x of longs) claudeOpen(x.t, 1, each);
       for (const x of shorts) claudeOpen(x.t, -1, each);
-      st.claudeInfo.day = iso; st.claudeInfo.last = { time: now, longs: longs.map(x => [x.t, x.s]), shorts: shorts.map(x => [x.t, x.s]) };
+      st.claudeInfo.day = iso; st.claudeInfo.last = { time: now, longs: longs.map(x => [x.t, x.s, px[x.t]]), shorts: shorts.map(x => [x.t, x.s, px[x.t]]) };
+      st.claudeInfo.picks.unshift(st.claudeInfo.last); if (st.claudeInfo.picks.length > 30) st.claudeInfo.picks.length = 30;
     } else console.log(`claude: for få tickere med data (${sc.length}) – står over i dag`);
   }
   // neste planlagte inngang (for visning i appen)
