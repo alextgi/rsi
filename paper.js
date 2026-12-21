@@ -17,7 +17,7 @@ async function load(){
  try{const r=await fetch(SRC+"?t="+Date.now(),{cache:"no-store"});
   if(r.status===404){err="Botene har ikke kjørt ennå – første kjøring kommer innen noen minutter.";st=null}
   else if(!r.ok)throw new Error("HTTP "+r.status);
-  else{st=await r.json();err=null;BOTS=ALL.filter(([k])=>st.bots?.[k]);if(!st.bots?.[sel])sel="r1"}}
+  else{st=await r.json();err=null;BOTS=ALL.filter(([k])=>st.bots?.[k]);if(!st.bots?.[sel])sel="r1";R.paper=st;dispatchEvent(new Event("rsi-paper"))}}
  catch(e){err="Får ikke hentet bot-data ("+e.message+")"}
  render();
 }
