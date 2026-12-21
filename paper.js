@@ -149,6 +149,26 @@ function renderPick(){
  if(prev.length)h+=`<div class="pkh"><b>Tidligere utvalg</b></div><div class="pkp">`+prev.map(p=>`<div>${dd(p.time)}: <span class="up">▲ ${p.longs.map(x=>R.nm(x[0])).join(", ")}</span> · <span class="dn">▼ ${p.shorts.map(x=>R.nm(x[0])).join(", ")}</span></div>`).join("")+`</div>`;
  el.innerHTML=h;
 }
+// ---------- bot-handler i aksjegrafene ----------
+const BNM={r30:"30m",r1:"1h",r4:"4h",multi:"2+",claude:"Claude"};
+let showBt=true,redraw=null;try{showBt=localStorage.getItem("rsiBt")!=="0"}catch(e){}
+document.head.insertAdjacentHTML("beforeend",`<style>#cBt{margin-right:2px}#cBtS b{font-weight:600;margin-right:6px}</style>`);
+R.onChart=(cs,c,ctf,cur,rd)=>{
+ redraw=rd;
+ if(!$("cBt")){const tfb=document.querySelector('#chartBox [data-tf="30"]');if(tfb){tfb.insertAdjacentHTML("beforebegin",`<button class="btn" id="cBt" title="Vis når botene har handlet aksjen">Bot-handler</button>`);$("cBt").onclick=()=>{showBt=!showBt;try{localStorage.setItem("rsiBt",showBt?"1":"0")}catch(e){}redraw&&redraw()}}
+  const m=document.querySelector("#chartBox .meta");if(m)m.insertAdjacentHTML("beforeend",`<span id="cBtS"></span>`)}
+ const btn=$("cBt"),el=$("cBtS");if(btn)btn.classList.toggle("on",showBt);
+ if(!showBt||!st?.bots||!c?.length){cs.setMarkers([]);if(el)el.innerHTML="";return}
+ const tf=ctf*60e3,t0=c[0].t,bt=ms=>Math.floor(ms/tf)*tf/1000+TZ,mk=[],cnt={};
+ for(const k in st.bots){const b=st.bots[k],col=COL[k]||"#aaa",n=BNM[k]||k;
+  const ent=(side,ms)=>{if(ms<t0)return;cnt[k]=(cnt[k]||0)+1;mk.push({time:bt(ms),position:side>0?"belowBar":"aboveBar",color:col,shape:side>0?"arrowUp":"arrowDown",text:n+(side>0?" L":" S")})};
+  const p=b.pos?.[cur];if(p)ent(p.side,p.time);
+  for(const h of b.hist||[]){if(h.t!==cur)continue;ent(h.side,h.open);
+   if(h.close>=t0)mk.push({time:bt(h.close),position:h.side>0?"aboveBar":"belowBar",color:col,shape:"circle",text:n+" ut "+(h.pnl>=0?"+":"−")+"$"+Math.abs(h.pnl).toFixed(0)})}}
+ mk.sort((a,b)=>a.time-b.time);cs.setMarkers(mk);
+ if(el)el.innerHTML=Object.keys(cnt).length?"Handler: "+Object.entries(cnt).map(([k,v])=>`<b style="color:${COL[k]}">${BNM[k]} ${v}</b>`).join(""):"Ingen bot-handler her";
+};
+addEventListener("rsi-paper",()=>redraw&&redraw());
 // ---------- utviklingsgraf ----------
 let eqChart,eqSeries={},eqKey="";
 function drawEq(){
