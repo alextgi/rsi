@@ -422,6 +422,7 @@ function drawChart(fit){
   const col=v=>{const z=zone(v);return z==="ob"?"var(--ob)":z==="os"?"var(--os)":"var(--ink)"};
   [["cR30","r30"],["cR1","r1"],["cR4","r4"]].forEach(([id,k])=>{$(id).textContent=s[k]==null?"–":s[k].toFixed(1);$(id).style.color=col(s[k])});
   document.querySelectorAll("[data-tf]").forEach(b=>b.classList.toggle("on",+b.dataset.tf===ctf));
+  window.RSI.onChart&&window.RSI.onChart(cs,c,ctf,cur,()=>drawChart(false));
   if(fit){const n=c.length;pc.timeScale().setVisibleLogicalRange({from:n-120,to:n+4})}
 }
 function openChart(t){
@@ -465,5 +466,5 @@ addEventListener("keydown",e=>{if(!cur)return;if(e.key==="Escape")closeChart();
 window.RSI={S,TFS,TICKERS,zone,nm,toast,beep,dec,loaded:()=>loaded};render();resync(true);
 }
 </script>
-<script src="paper.js?v=12"></script></body>
+<script src="paper.js?v=13"></script></body>
 </html>
