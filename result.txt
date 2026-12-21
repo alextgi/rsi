@@ -1,0 +1,96 @@
+NVDA 5000 lys fra 2026-05-27
+ANT 1348 lys fra 2026-10-26
+SOXL 3289 lys fra 2026-08-06
+MU 5000 lys fra 2026-05-27
+SNDK 5000 lys fra 2026-05-27
+GOOGL 5000 lys fra 2026-05-27
+META 5000 lys fra 2026-05-27
+SPCX 5000 lys fra 2026-05-27
+AMZN 5000 lys fra 2026-05-27
+TSLA 5000 lys fra 2026-05-27
+AAPL 5000 lys fra 2026-05-27
+NBIS 4684 lys fra 2026-06-09
+CRWV 5000 lys fra 2026-05-27
+IREN 3004 lys fra 2026-08-18
+AMD 5000 lys fra 2026-05-27
+MSTR 5000 lys fra 2026-05-27
+ORCL 5000 lys fra 2026-05-27
+MSFT 5000 lys fra 2026-05-27
+PLTR 5000 lys fra 2026-05-27
+HOOD 5000 lys fra 2026-05-27
+TQQQ 650 lys fra 2026-11-24
+GME 5000 lys fra 2026-05-27
+ASML 4948 lys fra 2026-05-29
+ARM 5000 lys fra 2026-05-27
+SP500 5000 lys fra 2026-05-27
+BTC 5000 lys fra 2026-05-27
+ETH 5000 lys fra 2026-05-27
+Periode 2026-05-27 – 2026-12-21, test fra 2026-09-29
+strategi                             HELE: avk    dd  hndl  vinn%    pf sharpe |  TRENING avk  sharpe |  TEST avk   sharpe    dd
+rsiBase 3%/3R                        -11.7   -39.7   335    26.3    0.97   -0.20 |    -3.8   -0.07 |     0.2    0.32   -20.2
+pullback rsi35 stop2 trail3          -48.8   -60.5   876    27.7    0.85   -1.36 |   -56.5   -3.88 |    18.4    1.31   -33.4
+pullback rsi35 stop2 trail4          -60.5   -62.2   798    25.8    0.79   -1.97 |   -54.4   -3.15 |   -13.5   -0.44   -33.3
+pullback rsi35 stop3 trail3          -31.8   -50.4   793    31.7    0.90   -0.89 |   -46.4   -3.33 |    28.4    2.01   -24.1
+pullback rsi35 stop3 trail4          -44.9   -51.9   674    30.3    0.82   -1.44 |   -48.6   -3.09 |     6.1    0.73   -19.8
+pullback rsi40 stop2 trail3          -41.1   -58.5  1162    29.6    0.93   -0.82 |   -53.8   -3.07 |    27.5    1.63   -36.0
+pullback rsi40 stop2 trail4          -61.5   -63.9   949    27.1    0.80   -1.84 |   -60.9   -3.59 |    -5.2    0.15   -36.2
+pullback rsi40 stop3 trail3          -49.6   -57.9  1024    32.3    0.85   -1.63 |   -53.5   -3.89 |     9.2    0.90   -30.7
+pullback rsi40 stop3 trail4          -44.0   -52.0   763    31.2    0.86   -1.30 |   -48.8   -3.07 |     5.5    0.70   -30.2
+pullback rsi45 stop2 trail3          -51.8   -58.9  1254    28.5    0.90   -1.27 |   -49.7   -2.43 |    -0.4    0.41   -31.9
+pullback rsi45 stop2 trail4          -32.1   -43.0   976    26.0    0.95   -0.47 |   -30.6   -1.09 |    -4.3    0.21   -36.1
+pullback rsi45 stop3 trail3          -54.5   -59.3  1102    30.3    0.84   -1.85 |   -53.0   -3.36 |     0.7    0.40   -30.7
+pullback rsi45 stop3 trail4          -32.6   -40.5   820    28.0    0.93   -0.71 |   -32.2   -1.47 |    -1.2    0.28   -35.5
+breakout 24h trail2                  -68.4   -73.0  1806    32.6    0.89   -2.19 |   -34.3   -1.34 |   -52.2   -3.29   -59.9
+breakout 24h trail3                  -35.5   -45.8  1127    34.4    0.95   -0.85 |    -2.5    0.20 |   -33.5   -2.20   -41.0
+breakout 24h trail4                  -25.2   -47.9   768    35.2    0.95   -0.61 |     4.5    0.52 |   -31.9   -2.42   -47.9
+breakout 72h trail2                  -53.1   -64.4  1407    33.0    0.91   -1.43 |   -34.8   -1.49 |   -28.3   -1.37   -44.9
+breakout 72h trail3                  -26.4   -52.1   947    35.9    0.98   -0.50 |    10.4    0.77 |   -33.4   -2.42   -44.9
+breakout 72h trail4                   -3.9   -39.3   667    37.9    1.03    0.16 |    16.2    1.10 |   -21.1   -1.39   -39.3
+breakout 120h trail2                 -20.8   -39.6  1174    35.0    1.01   -0.23 |   -11.1   -0.20 |   -11.2   -0.28   -34.0
+breakout 120h trail3                   4.8   -41.7   835    37.6    1.07    0.45 |    31.6    1.62 |   -20.7   -1.22   -35.4
+breakout 120h trail4                  14.3   -26.0   611    38.3    1.11    0.71 |    17.6    1.20 |    -5.5   -0.12   -26.0
+breakout 72h trail3 ufilt            -31.8   -53.1   972    35.0    0.96   -0.70 |     4.5    0.53 |   -35.0   -2.58   -45.4
+connors stop2                        -86.6   -86.9  2684    50.5    0.74   -6.91 |   -67.3   -6.99 |   -58.1   -6.67   -59.6
+connors stop3                        -82.3   -82.8  2476    52.7    0.72   -7.06 |   -63.0   -7.26 |   -51.0   -6.61   -52.5
+emaTrend trail3                      -15.5   -33.2   807    34.0    0.99   -0.35 |   -15.2   -0.80 |    -3.1    0.03   -20.5
+emaTrend trail4                      -30.1   -43.5   677    33.2    0.88   -1.20 |   -25.1   -1.79 |   -11.3   -0.88   -28.0
+xmom L72 K2                          -36.9   -42.8   458    39.1    0.77   -2.74 |   -28.1   -3.27 |   -10.8   -1.66   -16.8
+xmom L72 K2 long                     -28.4   -29.4   227    38.3    0.68   -2.38 |   -12.3   -1.50 |   -18.4   -3.72   -19.7
+xmom L72 K3                          -39.9   -43.8   626    37.2    0.83   -2.27 |   -25.8   -2.12 |   -18.1   -2.36   -20.4
+xmom L72 K3 long                     -25.9   -30.8   304    37.2    0.81   -1.52 |     0.4    0.21 |   -26.1   -4.52   -27.3
+xmom L72 K4                          -34.9   -39.3   628    36.8    0.87   -1.54 |   -26.4   -1.84 |   -11.8   -1.10   -18.5
+xmom L72 K4 long                     -27.8   -36.5   360    36.7    0.82   -1.31 |    -8.2   -0.43 |   -22.9   -2.96   -28.9
+xmom L120 K2                          -9.1   -20.9   418    39.0    0.98   -0.45 |    -9.1   -0.88 |     0.8    0.28   -10.2
+xmom L120 K2 long                    -13.0   -22.1   209    35.4    0.86   -0.91 |    -4.7   -0.48 |    -8.9   -1.58   -15.0
+xmom L120 K3                         -16.5   -27.0   558    38.5    0.96   -0.65 |   -11.6   -0.75 |    -4.5   -0.35   -15.7
+xmom L120 K3 long                     -9.6   -25.2   282    37.6    0.95   -0.39 |    -0.1    0.17 |   -10.7   -1.49   -18.1
+xmom L120 K4                         -13.4   -29.4   533    35.6    0.97   -0.35 |    -6.6   -0.23 |    -5.7   -0.36   -18.5
+xmom L120 K4 long                     -2.2   -29.5   321    34.9    1.03    0.11 |    12.7    1.05 |   -14.1   -1.61   -26.8
+xmom L240 K2                         -30.9   -35.9   339    33.3    0.80   -1.84 |   -17.7   -1.57 |   -15.0   -2.08   -21.5
+xmom L240 K2 long                    -35.0   -40.5   167    26.9    0.52   -2.88 |   -17.4   -1.96 |   -21.9   -4.63   -24.8
+xmom L240 K3                         -34.7   -36.4   452    33.4    0.82   -1.68 |   -23.9   -1.69 |   -12.6   -1.44   -16.4
+xmom L240 K3 long                    -43.2   -46.0   226    29.2    0.53   -3.01 |   -21.9   -1.98 |   -27.8   -5.12   -30.7
+xmom L240 K4                         -38.7   -43.0   451    31.9    0.80   -1.64 |   -32.8   -2.26 |    -7.7   -0.55   -22.2
+xmom L240 K4 long                    -45.4   -50.2   270    27.0    0.60   -2.67 |   -17.5   -1.25 |   -34.1   -5.15   -40.1
+
+TOPP (minste sharpe av trening/test):
+rsiBase 3%/3R                      min sharpe   -0.07 hele avk   -11.7 dd   -39.7
+breakout 120h trail4               min sharpe   -0.12 hele avk    14.3 dd   -26.0
+breakout 120h trail2               min sharpe   -0.28 hele avk   -20.8 dd   -39.6
+xmom L120 K4                       min sharpe   -0.36 hele avk   -13.4 dd   -29.4
+xmom L120 K3                       min sharpe   -0.75 hele avk   -16.5 dd   -27.0
+emaTrend trail3                    min sharpe   -0.80 hele avk   -15.5 dd   -33.2
+xmom L120 K2                       min sharpe   -0.88 hele avk    -9.1 dd   -20.9
+pullback rsi45 stop2 trail4        min sharpe   -1.09 hele avk   -32.1 dd   -43.0
+  rsiBase 3%/3R risiko 0.5% maks 6 giring 2x: avk -4.4% dd -22.3% sharpe -0.20
+  rsiBase 3%/3R risiko 1% maks 6 giring 3x: avk -11.7% dd -39.7% sharpe -0.20
+  rsiBase 3%/3R risiko 1.5% maks 8 giring 4x: avk -7.8% dd -46.2% sharpe 0.24
+  rsiBase 3%/3R risiko 2% maks 8 giring 5x: avk -7.0% dd -50.5% sharpe 0.28
+  breakout 120h trail4 risiko 0.5% maks 6 giring 2x: avk 3.3% dd -16.3% sharpe 0.35
+  breakout 120h trail4 risiko 1% maks 6 giring 3x: avk 14.3% dd -26.0% sharpe 0.71
+  breakout 120h trail4 risiko 1.5% maks 8 giring 4x: avk 11.0% dd -39.8% sharpe 0.65
+  breakout 120h trail4 risiko 2% maks 8 giring 5x: avk 12.9% dd -46.6% sharpe 0.73
+  breakout 120h trail2 risiko 0.5% maks 6 giring 2x: avk -13.0% dd -26.2% sharpe -0.37
+  breakout 120h trail2 risiko 1% maks 6 giring 3x: avk -20.8% dd -39.6% sharpe -0.23
+  breakout 120h trail2 risiko 1.5% maks 8 giring 4x: avk -22.5% dd -50.6% sharpe 0.06
+  breakout 120h trail2 risiko 2% maks 8 giring 5x: avk -28.0% dd -56.6% sharpe 0.03
