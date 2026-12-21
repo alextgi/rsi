@@ -70,6 +70,11 @@ a.btn{text-decoration:none;color:var(--ink);display:inline-block}
 .pstats div{background:var(--bg);padding:9px 14px}.pstats b{display:block;font-size:16px;font-weight:700}.pstats span{color:var(--mute);font-size:11.5px}
 @media(max-width:700px){.pstats{grid-template-columns:repeat(2,minmax(0,1fr))}#pEq{height:170px}}
 .pnote{color:var(--mute);font-size:12px;padding:10px 16px 0}
+.pk{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);border-bottom:1px solid var(--line)}
+.pk>div{background:var(--bg);padding:10px 14px}.pk h5{margin:0 0 6px;font-size:12px;font-weight:700}.pk h5.l{color:var(--os)}.pk h5.s{color:var(--ob)}
+.pk .r{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:2px 0}.pk .r b{font-weight:600}
+.pkh{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;padding:10px 16px 6px;font-size:12.5px;color:var(--mute)}.pkh b{color:var(--ink)}
+.pkp{padding:4px 16px 10px;font-size:12px;color:var(--mute);border-bottom:1px solid var(--line)}.pkp div{padding:2px 0}.pkp .up{color:var(--os)}.pkp .dn{color:var(--ob)}
 .pempty{color:var(--mute);font-size:12.5px;padding:6px 16px}
 .perr{color:var(--warn);font-size:12.5px;padding:10px 16px}
 @media(max-width:700px){
@@ -92,6 +97,7 @@ document.body.insertAdjacentHTML("beforeend",`
 <div id="pErr"></div>
 <div class="bots" id="pBots"></div>
 <div class="pset" id="pSet"></div>
+<div id="pPick"></div>
 <h4>Utvikling <small style="font-weight:400">(alle botene, valgt bot uthevet)</small></h4><div id="pEq"></div>
 <h4 id="pStatH">Statistikk</h4><div class="pstats" id="pStats"></div>
 <p class="pnote">Botene kjører på GitHub døgnet rundt, også når appen er lukket. De sjekker markedet ca. hvert 5.–20. minutt og handler med bekreftet inngang: short når RSI har vært overkjøpt og faller under 70 igjen, long når RSI har vært oversolgt og stiger over 30 igjen (sett "confirm": false i config.json for å gå inn med en gang RSI går inn i sonen). «2+» handler når minst to av 30m/1h/4h har vært i samme sone og går ut av den. Trendfilteret gjør at boten bare shorter når prisen er under 200-snittet på 4h, og bare går long når den er over ("trend": false i config.json slår det av). Aksjer og BTC/ETH er med. Stop-loss og take-profit sjekkes mot høy/lav siden forrige sjekk. Start/pause, risiko og nullstilling endrer du i config.json (⚙︎ Innstillinger). Simulert – ingen ekte ordre.<br><br><b style="color:#e8875f">Claude</b> bruker en egen strategi (øktmomentum): hver hverdag rett før børsen i USA åpner (kl. 15:00 norsk tid) rangeres aksjene etter avkastningen de siste 4 dagene. Den går long de 4 sterkeste og short de 4 svakeste, like store posisjoner (2x brutto), og lukker alt 5 timer senere, eller tidligere ved 5 % stopp. Ingen handler i helger og på amerikanske helligdager. BTC/ETH er ikke med i rangeringen. Strategien ble valgt etter backtest på 1h-lys fra mai til desember 2026: lønnsom i både trenings- og testperioden, også med doble kostnader. Tidligere resultater er ingen garanti.</p>
@@ -117,7 +123,7 @@ function render(){
 <div class="bs"><span>Treff ${b.hist.length?Math.round(w/b.hist.length*100)+"%":"–"}</span><span>${b.hist.length} lukket</span><span>${no} åpne</span></div></div>`}).join("");
  const cc=c.claude||{},ci=st.claudeInfo||{};
  $("pSet").innerHTML=sel==="claude"?`<span>Strategi <b>øktmomentum</b></span><span>Rangering <b>siste ${cc.lookback??96} t</b></span><span>Long/short <b>${cc.k??4} + ${cc.k??4}</b></span><span>Brutto <b>${cc.gross??2}x</b></span><span>Holdetid <b>${cc.hold??5} t</b></span><span>Stopp <b>${cc.stop??5}%</b></span><span>Neste inngang <b>${ci.next?tm(ci.next):"–"}</b></span><a class="btn" href="${CFG_EDIT}" target="_blank" rel="noopener">Endre i config.json</a>`:`<span>Stop-loss <b>${c.sl}%</b></span><span>Take-profit <b>${+(c.sl*c.rr).toFixed(2)}%</b> (R:R 1:${c.rr})</span><span>Størrelse <b>${c.size}%</b></span><span>Gearing <b>${c.lev}x</b></span><span>Maks åpne <b>${c.maxPos}</b></span><span>Inngang <b>${c.confirm?"bekreftet (RSI ut av sonen igjen)":"rask (RSI inn i sonen)"}</b></span><span>Trendfilter <b>${c.trend?"på (200-snitt 4h)":"av"}</b></span><span>Short <b>${c.shorts?"på":"av"}</b></span>${c.exitRsi?`<span>Lukk ved RSI <b>${c.exitRsi}</b></span>`:""}<a class="btn" href="${CFG_EDIT}" target="_blank" rel="noopener">Endre i config.json</a>`;
- drawEq();renderStats();
+ renderPick();drawEq();renderStats();
  const b=st.bots[sel];
  $("pOpenH").textContent=`Åpne posisjoner · ${NAME[sel]}-bot`;$("pHistH").textContent=`Historikk · ${NAME[sel]}-bot`;
  $("pOpen").innerHTML=Object.keys(b.pos).map(t=>{const p=b.pos[t],cur=px(t),v=pnl(p,cur??p.entry),pc=v/p.margin*100;
@@ -125,6 +131,23 @@ function render(){
   ||`<tr><td colspan="6" class="pempty">${c.on?.[sel]?(sel==="claude"?"Ingen åpne posisjoner. Neste inngang: "+(st.claudeInfo?.next?tm(st.claudeInfo.next):"–"):"Venter på neste signal …"):"Boten er av. Slå den på i config.json (⚙︎ Innstillinger)."}</td></tr>`;
  $("pHist").innerHTML=b.hist.slice(0,100).map(h=>`<tr><td class="tk">${R.nm(h.t)}<span class="ts">${tm(h.open)} → ${tm(h.close)}</span></td><td><span class="side ${h.side>0?"l":"s"}">${h.side>0?"LONG":"SHORT"}</span></td><td class="mono hm">${fmtP(h.entry)} → ${fmtP(h.exit)}</td><td class="mono ${sg(h.pnl)}">${sgn(h.pnl)} <small>(${h.pct.toFixed(1)}%)</small></td><td>${h.why}</td></tr>`).join("")
   ||`<tr><td colspan="5" class="pempty">Ingen lukkede handler ennå.</td></tr>`;
+}
+// ---------- Claude: dagens utvalg ----------
+const pct=v=>(v>=0?"+":"")+(v*100).toFixed(1)+"%";
+const dd=ms=>tm(ms).slice(0,5);
+function renderPick(){
+ const el=$("pPick");if(sel!=="claude"){el.innerHTML="";return}
+ const ci=st.claudeInfo||{},last=ci.last,rk=ci.rank?.list||[],K=st.cfg?.claude?.k||4;
+ const today=last&&new Date(last.time).toDateString()===new Date().toDateString();
+ const col=(arr,side)=>arr.map(([t,s])=>`<div class="r"><b>${R.nm(t)}</b><span class="mono ${s>=0?"up":"dn"}">${pct(s)}</span></div>`).join("")||`<div class="r">–</div>`;
+ const box=(L,S)=>`<div class="pk"><div><h5 class="l">▲ Sterkest – long</h5>${col(L)}</div><div><h5 class="s">▼ Svakest – short</h5>${col(S)}</div></div>`;
+ let h="";
+ if(last)h+=`<div class="pkh"><span><b>${today?"Dagens utvalg":"Siste utvalg"}</b> · ${tm(last.time)}</span><span>Avkastning siste ${st.cfg?.claude?.lookback??96} t før inngang</span></div>`+box(last.longs,last.shorts);
+ else h+=`<div class="pkh"><span><b>Dagens utvalg</b> · kommer ${ci.next?tm(ci.next):"ved neste børsåpning i USA"}</span></div>`;
+ if(rk.length&&!today)h+=`<div class="pkh"><span><b>Hvis den valgte nå</b> · rangering ${tm(ci.rank.time)}</span><span>Neste inngang ${ci.next?tm(ci.next):"–"}</span></div>`+box(rk.slice(0,K),rk.slice(-K));
+ const prev=(ci.picks||[]).slice(last?1:0,8);
+ if(prev.length)h+=`<div class="pkh"><b>Tidligere utvalg</b></div><div class="pkp">`+prev.map(p=>`<div>${dd(p.time)}: <span class="up">▲ ${p.longs.map(x=>R.nm(x[0])).join(", ")}</span> · <span class="dn">▼ ${p.shorts.map(x=>R.nm(x[0])).join(", ")}</span></div>`).join("")+`</div>`;
+ el.innerHTML=h;
 }
 // ---------- utviklingsgraf ----------
 let eqChart,eqSeries={},eqKey="";
