@@ -1,13 +1,14 @@
-// Paper trading for RSI-monitor: viser fire simulerte boter som kjører på GitHub (Actions) døgnet rundt. Ingen ekte ordre.
+// Paper trading for RSI-monitor: viser simulerte boter som kjører på GitHub (Actions) døgnet rundt. Ingen ekte ordre.
 (()=>{
 const R=window.RSI;if(!R)return;
 const $=id=>document.getElementById(id);
 const SRC="https://raw.githubusercontent.com/alextgi/rsi/data/state.json";
 const CFG_EDIT="https://github.com/alextgi/rsi/edit/main/config.json";
 const RUNS="https://github.com/alextgi/rsi/actions/workflows/bot.yml";
-const BOTS=[["r30","30m"],["r1","1h"],["r4","4h"],["multi","2+ tidsrammer"]];
-const NAME=Object.fromEntries(BOTS);
-const COL={r30:"#7aa2ff",r1:"#3ddc97",r4:"#ffb648",multi:"#c792ea"};
+const ALL=[["r30","30m"],["r1","1h"],["r4","4h"],["multi","2+ tidsrammer"],["claude","Claude"]];
+let BOTS=ALL.slice(0,4);
+const NAME=Object.fromEntries(ALL);
+const COL={r30:"#7aa2ff",r1:"#3ddc97",r4:"#ffb648",multi:"#c792ea",claude:"#e8875f"};
 const TZ=-new Date().getTimezoneOffset()*60;
 let st=null,err=null,sel="r1",isOpen=false;
 try{sel=localStorage.getItem("rsiPaper.sel")||"r1"}catch(e){}
@@ -16,7 +17,7 @@ async function load(){
  try{const r=await fetch(SRC+"?t="+Date.now(),{cache:"no-store"});
   if(r.status===404){err="Botene har ikke kjørt ennå – første kjøring kommer innen noen minutter.";st=null}
   else if(!r.ok)throw new Error("HTTP "+r.status);
-  else{st=await r.json();err=null}}
+  else{st=await r.json();err=null;BOTS=ALL.filter(([k])=>st.bots?.[k]);if(!st.bots?.[sel])sel="r1"}}
  catch(e){err="Får ikke hentet bot-data ("+e.message+")"}
  render();
 }
@@ -44,7 +45,7 @@ document.head.insertAdjacentHTML("beforeend",`<style>
 .pstat{width:100%;color:var(--mute);font-size:12px;display:flex;gap:6px;align-items:center}
 .pstat .d{width:8px;height:8px;border-radius:50%;background:var(--mute)}.pstat .d.on{background:var(--os)}.pstat .d.warn{background:var(--warn)}
 .pbody{overflow:auto;padding:0 0 16px}
-.bots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border-bottom:1px solid var(--line)}
+.bots{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1px;background:var(--line);border-bottom:1px solid var(--line)}
 .bot{background:var(--bg);padding:12px 14px;cursor:pointer;text-align:left;color:var(--ink)}
 .bot.sel{background:#151b24;box-shadow:inset 0 -3px 0 var(--acc)}
 .bot .bh{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
@@ -74,7 +75,7 @@ a.btn{text-decoration:none;color:var(--ink);display:inline-block}
 @media(max-width:700px){
 #pBox{padding:0}.pw{width:100%;height:100dvh;max-height:none;border-radius:0;border:0;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
 .ph h3{font-size:17px;white-space:nowrap}
-.bots{grid-template-columns:repeat(2,minmax(0,1fr))}.bot .eq{font-size:18px}
+.bots{grid-template-columns:repeat(2,minmax(0,1fr))}.bot .eq{font-size:18px}.bot[data-bot=claude]{grid-column:1/-1}
 .pset a{margin-left:0}
 .pt tbody tr{display:table-row;padding:0}.pt tbody td{display:table-cell;white-space:nowrap}
 .pt td,.pt th{padding:7px 8px!important;font-size:12.5px;border-bottom:1px solid #161a20!important}.pt .hm{display:none!important}
@@ -91,9 +92,9 @@ document.body.insertAdjacentHTML("beforeend",`
 <div id="pErr"></div>
 <div class="bots" id="pBots"></div>
 <div class="pset" id="pSet"></div>
-<h4>Utvikling <small style="font-weight:400">(alle fire, valgt bot uthevet)</small></h4><div id="pEq"></div>
+<h4>Utvikling <small style="font-weight:400">(alle botene, valgt bot uthevet)</small></h4><div id="pEq"></div>
 <h4 id="pStatH">Statistikk</h4><div class="pstats" id="pStats"></div>
-<p class="pnote">Botene kjører på GitHub døgnet rundt, også når appen er lukket. De sjekker markedet ca. hvert 5.–20. minutt og handler med bekreftet inngang: short når RSI har vært overkjøpt og faller under 70 igjen, long når RSI har vært oversolgt og stiger over 30 igjen (sett "confirm": false i config.json for å gå inn med en gang RSI går inn i sonen). «2+» handler når minst to av 30m/1h/4h har vært i samme sone og går ut av den. Trendfilteret gjør at boten bare shorter når prisen er under 200-snittet på 4h, og bare går long når den er over ("trend": false i config.json slår det av). Aksjer og BTC/ETH er med. Stop-loss og take-profit sjekkes mot høy/lav siden forrige sjekk. Start/pause, risiko og nullstilling endrer du i config.json (⚙︎ Innstillinger). Simulert – ingen ekte ordre.</p>
+<p class="pnote">Botene kjører på GitHub døgnet rundt, også når appen er lukket. De sjekker markedet ca. hvert 5.–20. minutt og handler med bekreftet inngang: short når RSI har vært overkjøpt og faller under 70 igjen, long når RSI har vært oversolgt og stiger over 30 igjen (sett "confirm": false i config.json for å gå inn med en gang RSI går inn i sonen). «2+» handler når minst to av 30m/1h/4h har vært i samme sone og går ut av den. Trendfilteret gjør at boten bare shorter når prisen er under 200-snittet på 4h, og bare går long når den er over ("trend": false i config.json slår det av). Aksjer og BTC/ETH er med. Stop-loss og take-profit sjekkes mot høy/lav siden forrige sjekk. Start/pause, risiko og nullstilling endrer du i config.json (⚙︎ Innstillinger). Simulert – ingen ekte ordre.<br><br><b style="color:#e8875f">Claude</b> bruker en egen strategi (øktmomentum): hver hverdag rett før børsen i USA åpner (kl. 15:00 norsk tid) rangeres aksjene etter avkastningen de siste 4 dagene. Den går long de 4 sterkeste og short de 4 svakeste, like store posisjoner (2x brutto), og lukker alt 5 timer senere, eller tidligere ved 5 % stopp. Ingen handler i helger og på amerikanske helligdager. BTC/ETH er ikke med i rangeringen. Strategien ble valgt etter backtest på 1h-lys fra mai til desember 2026: lønnsom i både trenings- og testperioden, også med doble kostnader. Tidligere resultater er ingen garanti.</p>
 <h4 id="pOpenH">Åpne posisjoner</h4><div class="scroll"><table class="pt"><thead><tr><th>Ticker</th><th>Side</th><th>Inngang</th><th>Nå</th><th class="hm">SL / TP</th><th>P&amp;L</th></tr></thead><tbody id="pOpen"></tbody></table></div>
 <h4 id="pHistH">Historikk</h4><div class="scroll"><table class="pt"><thead><tr><th>Ticker</th><th>Side</th><th class="hm">Inn → ut</th><th>P&amp;L</th><th>Grunn</th></tr></thead><tbody id="pHist"></tbody></table></div>
 </div></div></div>`);
@@ -114,13 +115,14 @@ function render(){
   return `<div class="bot ${sel===k?"sel":""}" data-bot="${k}" role="button"><div class="bh"><span class="bn"><i style="background:${COL[k]}"></i>${n}</span><span class="tg ${on?"on":""}">${on?"● På":"○ Av"}</span></div>
 <span class="eq mono">${fmtU(eq)}</span><span class="pl mono ${sg(pl)}">${sgn(pl)} <small>(${(pl/start()*100).toFixed(1)}%)</small></span>
 <div class="bs"><span>Treff ${b.hist.length?Math.round(w/b.hist.length*100)+"%":"–"}</span><span>${b.hist.length} lukket</span><span>${no} åpne</span></div></div>`}).join("");
- $("pSet").innerHTML=`<span>Stop-loss <b>${c.sl}%</b></span><span>Take-profit <b>${+(c.sl*c.rr).toFixed(2)}%</b> (R:R 1:${c.rr})</span><span>Størrelse <b>${c.size}%</b></span><span>Gearing <b>${c.lev}x</b></span><span>Maks åpne <b>${c.maxPos}</b></span><span>Inngang <b>${c.confirm?"bekreftet (RSI ut av sonen igjen)":"rask (RSI inn i sonen)"}</b></span><span>Trendfilter <b>${c.trend?"på (200-snitt 4h)":"av"}</b></span><span>Short <b>${c.shorts?"på":"av"}</b></span>${c.exitRsi?`<span>Lukk ved RSI <b>${c.exitRsi}</b></span>`:""}<a class="btn" href="${CFG_EDIT}" target="_blank" rel="noopener">Endre i config.json</a>`;
+ const cc=c.claude||{},ci=st.claudeInfo||{};
+ $("pSet").innerHTML=sel==="claude"?`<span>Strategi <b>øktmomentum</b></span><span>Rangering <b>siste ${cc.lookback??96} t</b></span><span>Long/short <b>${cc.k??4} + ${cc.k??4}</b></span><span>Brutto <b>${cc.gross??2}x</b></span><span>Holdetid <b>${cc.hold??5} t</b></span><span>Stopp <b>${cc.stop??5}%</b></span><span>Neste inngang <b>${ci.next?tm(ci.next):"–"}</b></span><a class="btn" href="${CFG_EDIT}" target="_blank" rel="noopener">Endre i config.json</a>`:`<span>Stop-loss <b>${c.sl}%</b></span><span>Take-profit <b>${+(c.sl*c.rr).toFixed(2)}%</b> (R:R 1:${c.rr})</span><span>Størrelse <b>${c.size}%</b></span><span>Gearing <b>${c.lev}x</b></span><span>Maks åpne <b>${c.maxPos}</b></span><span>Inngang <b>${c.confirm?"bekreftet (RSI ut av sonen igjen)":"rask (RSI inn i sonen)"}</b></span><span>Trendfilter <b>${c.trend?"på (200-snitt 4h)":"av"}</b></span><span>Short <b>${c.shorts?"på":"av"}</b></span>${c.exitRsi?`<span>Lukk ved RSI <b>${c.exitRsi}</b></span>`:""}<a class="btn" href="${CFG_EDIT}" target="_blank" rel="noopener">Endre i config.json</a>`;
  drawEq();renderStats();
  const b=st.bots[sel];
  $("pOpenH").textContent=`Åpne posisjoner · ${NAME[sel]}-bot`;$("pHistH").textContent=`Historikk · ${NAME[sel]}-bot`;
  $("pOpen").innerHTML=Object.keys(b.pos).map(t=>{const p=b.pos[t],cur=px(t),v=pnl(p,cur??p.entry),pc=v/p.margin*100;
-  return `<tr><td class="tk">${R.nm(t)}<span class="ts">Åpnet ${tm(p.time)}</span></td><td><span class="side ${p.side>0?"l":"s"}">${p.side>0?"LONG":"SHORT"} ${p.lev}x</span></td><td class="mono">${fmtP(p.entry)}</td><td class="mono">${fmtP(cur)}</td><td class="mono hm">${fmtP(p.sl)} / ${fmtP(p.tp)}</td><td class="mono ${sg(v)}">${sgn(v)} <small>(${pc.toFixed(1)}%)</small></td></tr>`}).join("")
-  ||`<tr><td colspan="6" class="pempty">${c.on?.[sel]?"Venter på neste signal …":"Boten er av. Slå den på i config.json (⚙︎ Innstillinger)."}</td></tr>`;
+  return `<tr><td class="tk">${R.nm(t)}<span class="ts">Åpnet ${tm(p.time)}</span></td><td><span class="side ${p.side>0?"l":"s"}">${p.side>0?"LONG":"SHORT"} ${p.lev}x</span></td><td class="mono">${fmtP(p.entry)}</td><td class="mono">${fmtP(cur)}</td><td class="mono hm">${fmtP(p.sl)} / ${p.exitAt?"ut "+tm(p.exitAt).slice(6):fmtP(p.tp)}</td><td class="mono ${sg(v)}">${sgn(v)} <small>(${pc.toFixed(1)}%)</small></td></tr>`}).join("")
+  ||`<tr><td colspan="6" class="pempty">${c.on?.[sel]?(sel==="claude"?"Ingen åpne posisjoner. Neste inngang: "+(st.claudeInfo?.next?tm(st.claudeInfo.next):"–"):"Venter på neste signal …"):"Boten er av. Slå den på i config.json (⚙︎ Innstillinger)."}</td></tr>`;
  $("pHist").innerHTML=b.hist.slice(0,100).map(h=>`<tr><td class="tk">${R.nm(h.t)}<span class="ts">${tm(h.open)} → ${tm(h.close)}</span></td><td><span class="side ${h.side>0?"l":"s"}">${h.side>0?"LONG":"SHORT"}</span></td><td class="mono hm">${fmtP(h.entry)} → ${fmtP(h.exit)}</td><td class="mono ${sg(h.pnl)}">${sgn(h.pnl)} <small>(${h.pct.toFixed(1)}%)</small></td><td>${h.why}</td></tr>`).join("")
   ||`<tr><td colspan="5" class="pempty">Ingen lukkede handler ennå.</td></tr>`;
 }
@@ -132,28 +134,28 @@ function drawEq(){
   eqChart=LightweightCharts.createChart($("pEq"),{layout:{background:{color:"transparent"},textColor:"#8a919c",fontFamily:"Inter"},grid:{vertLines:{visible:false},horzLines:{color:"#1a1f26"}},
    rightPriceScale:{borderColor:"#1f242c"},timeScale:{borderColor:"#1f242c",timeVisible:true,secondsVisible:false},crosshair:{mode:0},autoSize:true,handleScroll:false,handleScale:false});
   try{new ResizeObserver(()=>eqChart.timeScale().fitContent()).observe($("pEq"))}catch(e){}
-  BOTS.forEach(([k])=>eqSeries[k]=eqChart.addLineSeries({color:COL[k],lineWidth:2,priceLineVisible:false,lastValueVisible:false,priceFormat:{type:"price",precision:0,minMove:1}}));
+  ALL.forEach(([k])=>eqSeries[k]=eqChart.addLineSeries({color:COL[k],lineWidth:2,priceLineVisible:false,lastValueVisible:false,priceFormat:{type:"price",precision:0,minMove:1}}));
  }
  const key=st.eqHist.length+":"+st.lastRun+":"+sel;if(key===eqKey)return;eqKey=key;
- const pts=[...st.eqHist];
- BOTS.forEach(([k],i)=>{
+ const pts=[...st.eqHist];const last=pts.at(-1);
+ ALL.forEach(([k],i)=>{
   const seen=new Set(),data=[];
-  for(const r of pts){const t=Math.floor(r[0]/1000)+TZ;if(seen.has(t))continue;seen.add(t);data.push({time:t,value:r[i+1]})}
-  const nowT=Math.floor(st.lastRun/1000)+TZ;if(st.equity&&nowT>data.at(-1).time)data.push({time:nowT,value:st.equity[k]});
+  for(const r of pts){const t=Math.floor(r[0]/1000)+TZ;if(seen.has(t)||r[i+1]==null)continue;seen.add(t);data.push({time:t,value:r[i+1]})}
+  const nowT=Math.floor(st.lastRun/1000)+TZ;data.sort((a,b)=>a.time-b.time);if(st.equity?.[k]!=null&&(!data.length||nowT>data.at(-1).time))data.push({time:nowT,value:st.equity[k]});
   eqSeries[k].setData(data);eqSeries[k].applyOptions({lineWidth:k===sel?3:1,color:k===sel?COL[k]:COL[k]+"66",lastValueVisible:k===sel});
  });
  requestAnimationFrame(()=>setTimeout(()=>eqChart.timeScale().fitContent(),60));
 }
 // ---------- statistikk ----------
 const dur=ms=>{const m=Math.round(ms/6e4);return m<60?m+"m":m<1440?Math.floor(m/60)+"t "+(m%60)+"m":Math.floor(m/1440)+"d "+Math.floor(m%1440/60)+"t"};
-function maxDD(i){if(!st.eqHist)return 0;let pk=-Infinity,dd=0;for(const r of st.eqHist){pk=Math.max(pk,r[i+1]);dd=Math.min(dd,r[i+1]/pk-1)}return dd*100}
+function maxDD(i){if(!st.eqHist)return 0;let pk=-Infinity,dd=0;for(const r of st.eqHist){const v=r[i+1];if(v==null)continue;pk=Math.max(pk,v);dd=Math.min(dd,v/pk-1)}return dd*100}
 function renderStats(){
  const h=st.bots[sel].hist,n=h.length;$("pStatH").textContent=`Statistikk · ${NAME[sel]}-bot`;
  if(!n){$("pStats").innerHTML=`<div style="grid-column:1/-1"><span>Statistikken fylles ut når boten har lukket handler.</span></div>`;return}
  const w=h.filter(x=>x.pnl>0),l=h.filter(x=>x.pnl<=0),gw=w.reduce((a,x)=>a+x.pnl,0),gl=-l.reduce((a,x)=>a+x.pnl,0);
  let run=0,maxL=0;for(const x of [...h].reverse()){if(x.pnl<=0){run++;maxL=Math.max(maxL,run)}else run=0}
  const pf=gl?gw/gl:Infinity,avgT=h.reduce((a,x)=>a+(x.close-x.open),0)/n,best=Math.max(...h.map(x=>x.pnl)),worst=Math.min(...h.map(x=>x.pnl));
- const i=BOTS.findIndex(([k])=>k===sel),dd=maxDD(i);
+ const i=ALL.findIndex(([k])=>k===sel),dd=maxDD(i);
  const cell=(v,lbl,cls="")=>`<div><b class="mono ${cls}">${v}</b><span>${lbl}</span></div>`;
  $("pStats").innerHTML=[
   cell(Math.round(w.length/n*100)+"%",`Treff (${w.length}/${n})`),
