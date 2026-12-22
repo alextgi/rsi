@@ -15,7 +15,7 @@ const STATE = process.env.STATE_FILE || "data/state.json";
 const CANDLES = 1800; // 30m-lys ≈ 37 dager historikk (nok til 4h-RSI og 200-snitt på 4h)
 
 const DEF = { on: { r30: true, r1: true, r4: true, multi: true, claude: true }, shorts: true, size: 10, lev: 2, sl: 3, rr: 3,
-  exitRsi: 0, fee: 0.05, maxPos: 5, start: 10000, period: 14, ob: 70, os: 30, reset: 0, confirm: true, trend: true, trendLen: 200,
+  exitRsi: 0, fee: 0.05, maxPos: 5, start: 10000, period: 14, ob: 70, os: 30, reset: 0, resetRsi: 0, confirm: true, trend: true, trendLen: 200,
   // Claude-boten: øktmomentum rundt børsåpning i USA (se README / backtest.mjs)
   claude: { lookback: 96, hold: 5, k: 4, gross: 2, stop: 5, lev: 3, window: 75 } };
 let user = {};
@@ -26,10 +26,19 @@ let st = null;
 try { st = JSON.parse(fs.readFileSync(STATE, "utf8")) } catch (e) {}
 if (!st || st.reset !== cfg.reset) {
   console.log(st ? "Nullstiller (reset endret)" : "Ny tilstand");
-  st = { reset: cfg.reset, created: Date.now(), bots: {}, prev: {}, checked: {}, runs: 0 };
+  st = { reset: cfg.reset, resetRsi: cfg.resetRsi, created: Date.now(), bots: {}, prev: {}, checked: {}, runs: 0 };
 }
 for (const [k] of BOTS) { st.bots[k] ??= { cash: cfg.start, pos: {}, hist: [] }; st.prev[k] ??= {}; } st.done ??= {}; for (const [k] of BOTS) st.done[k] ??= {};
 st.checked ??= {};
+// Nullstill bare RSI-botene (30m/1h/4h/2+) når "resetRsi" endres – Claude beholdes
+let forceEq = false;
+if ((st.resetRsi ?? 0) !== cfg.resetRsi) {
+  console.log("Nullstiller RSI-botene (resetRsi endret) – Claude beholdes");
+  for (const [k] of RSI_BOTS) { st.bots[k] = { cash: cfg.start, pos: {}, hist: [] }; st.prev[k] = {}; st.done[k] = {}; }
+  const cols = RSI_BOTS.map(([k]) => BOTS.findIndex(([b]) => b === k) + 1);
+  for (const r of st.eqHist || []) for (const i of cols) if (i < r.length) r[i] = null;
+  st.resetRsi = cfg.resetRsi; forceEq = true;
+}
 
 // ---------- data ----------
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -219,7 +228,7 @@ st.cfg = { on: cfg.on, shorts: cfg.shorts, size: cfg.size, lev: cfg.lev, sl: cfg
 st.equity = Object.fromEntries(BOTS.map(([k]) => [k, equity(st.bots[k], px)]));
 // Utvikling over tid: ett punkt per 15 min, maks ca. 2 måneder
 st.eqHist ??= [[st.created, ...BOTS.map(() => cfg.start)]];
-if (now - st.eqHist.at(-1)[0] >= 15 * M || st.eqHist.at(-1).length < BOTS.length + 1) st.eqHist.push([now, ...BOTS.map(([k]) => Math.round(st.equity[k] * 100) / 100)]);
+if (forceEq || now - st.eqHist.at(-1)[0] >= 15 * M || st.eqHist.at(-1).length < BOTS.length + 1) st.eqHist.push([now, ...BOTS.map(([k]) => Math.round(st.equity[k] * 100) / 100)]);
 if (st.eqHist.length > 6000) st.eqHist.splice(1, st.eqHist.length - 6000);
 fs.mkdirSync(STATE.replace(/\/[^/]*$/, "") || ".", { recursive: true });
 fs.writeFileSync(STATE, JSON.stringify(st));
