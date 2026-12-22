@@ -10,5 +10,6 @@
 "fee": 0.05,
 "confirm": true,
 "trend": true,
-"reset": 1
+"reset": 1,
+"resetRsi": 1
 }
